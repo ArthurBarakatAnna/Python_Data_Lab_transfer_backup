@@ -3,3 +3,23 @@
 
 # Ignore a specific folder (if images are inside a folder)
 results/
+
+# Ignore PyCharm settings
+.idea/
+
+# Ignore Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Ignore virtual environments
+.venv/
+venv/
+
+# Ignore specific Jupyter notebooks
+Early_SMOTE_PCA_ML_test_EXP03.ipynb
+ML_modulable.ipynb
+
+# Ignore logs
+logs.log
+
+# Ignore MLflow runs
+mlruns/
