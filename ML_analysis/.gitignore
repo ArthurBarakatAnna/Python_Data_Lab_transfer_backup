@@ -1,0 +1,5 @@
+# Ignore all PNG files
+*.png
+
+# Ignore a specific folder (if images are inside a folder)
+results/

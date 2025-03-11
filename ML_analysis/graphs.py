@@ -1,0 +1,238 @@
+
+import seaborn as sns
+import shap
+from sklearn.metrics import roc_curve,roc_auc_score
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import StandardScaler
+from sklearn.decomposition import PCA
+
+def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pred, fold):
+    """
+    Plots the first two features (or PCA components) of the train and test sets.
+    - Different colors represent classes (0 and 1).
+    - Different markers distinguish train vs. test sets.
+    - Predictions are plotted in green for Class 0 and pink for Class 1.
+    - Each fold is plotted separately.
+    - ONLY the "X" markers are 2x larger.
+    """
+
+    fig, ax = plt.subplots(figsize=(6, 5))
+    ax.set_facecolor("grey")
+
+    # Plot Training Data (Circles)
+    ax.scatter(X_train_pca[y_train == 0, 0], X_train_pca[y_train == 0, 1],
+               color="blue", label="Train Class 0", alpha=1.0, marker="o", s=40)
+    ax.scatter(X_train_pca[y_train == 1, 0], X_train_pca[y_train == 1, 1],
+               color="red", label="Train Class 1", alpha=1.0, marker="o", s=40)
+
+    # Plot Testing Data (X Marks)
+    ax.scatter(X_test_pca[y_test == 0, 0], X_test_pca[y_test == 0, 1],
+               color="blue", alpha=1.0, marker="x", label="Test Class 0", s=120)  # s for bigger
+    ax.scatter(X_test_pca[y_test == 1, 0], X_test_pca[y_test == 1, 1],
+               color="red", alpha=1.0, marker="x", label="Test Class 1", s=120)  # s for bigger
+
+    # Plot Model Predictions (Green for Class 0, Pink for Class 1)
+    ax.scatter(X_test_pca[y_pred == 0, 0], X_test_pca[y_pred == 0, 1],
+               color="#00ff00", alpha=1.0, marker="^", label="Predicted Class 0", s=40)  # Correct Green
+    ax.scatter(X_test_pca[y_pred == 1, 0], X_test_pca[y_pred == 1, 1],
+               color="#ff69b4", alpha=1.0, marker="^", label="Predicted Class 1", s=40)  # Correct Pink
+
+    ax.set_xlabel("Principal Component 1")
+    ax.set_ylabel("Principal Component 2")
+    ax.set_title(f"Fold {fold+1}")
+    ax.legend()
+
+    plt.show()  # Show each plot separately
+
+
+
+
+def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Confusion Matrix",save_path="results/confusion_matrix.png"):
+    """
+    Plots a confusion matrix using seaborn.
+
+    Parameters:
+    - conf_matrix: 2D array (confusion matrix)
+    - labels: List of class labels (default: ["Class 0", "Class 1"])
+    - title: Title of the plot (default: "Confusion Matrix", could add if it's a cv, a cvloo)
+    """
+
+    plt.figure(figsize=(5, 4))
+    sns.heatmap(conf_matrix, annot=True, fmt=".0f", cmap="Blues", xticklabels=labels, yticklabels=labels)
+    plt.xlabel("Predicted Class")
+    plt.ylabel("True Class")
+    plt.title(title)
+    plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+    plt.show(block=False)  # Prevents the figure from freezing in interactive environments
+
+
+def plot_classification_results(X, y, y_pred, title="CVLOO Prediction Distribution",
+                                save_path="results/prediction_distribution.png"):
+    """
+    Plots the first two features of X, showing the classification results.
+    - Class 0 is plotted as a **triangle (`^`)** (smaller size).
+    - Class 1 is plotted as a **circle (`o`)** (double size).
+    - **Brighter green if correctly predicted, brighter red if misclassified**.
+
+    Args:
+        X (ndarray): Feature set (first two dimensions used).
+        y (ndarray): True labels (0 or 1).
+        y_pred (ndarray): Predicted labels.
+    """
+
+    # Standardize & PCA
+    scaler = StandardScaler()
+    X = scaler.fit_transform(X)
+    pca = PCA(n_components=8)
+    X = pca.fit_transform(X)
+
+    fig, ax = plt.subplots(figsize=(6, 5))
+    ax.set_facecolor("grey")
+
+    # Define colors and marker sizes
+    colors = {
+        (0, 0): "#28a828",  # Brighter green for correctly predicted Class 0
+        (1, 1): "#00FF00",  # Even brighter green for correctly predicted Class 1
+        (0, 1): "#bf0000",  # Bright red for incorrectly predicted Class 0
+        (1, 0): "#ff0000"   # Even brighter red for incorrectly predicted Class 1
+    }
+    sizes = {
+        0: 80,  # Size for Class 0
+        1: 160  # Double size for Class 1
+    }
+
+    # Loop through each point in dataset
+    for i in range(len(X)):
+        true_label = y[i]
+        pred_label = y_pred[i]
+        color = colors[(true_label, pred_label)]  # Select correct color
+        marker = "^" if true_label == 0 else "o"  # Triangle for Class 0, Circle for Class 1
+        size = sizes[true_label]  # Size based on class (Class 1 is double)
+
+        ax.scatter(X[i, 0], X[i, 1], color=color, marker=marker, s=size, edgecolors="black")
+
+    ax.set_xlabel("Feature 1")
+    ax.set_ylabel("Feature 2")
+    plt.title(title)
+    plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+    ax.set_title("Final Classification Results After CVLOO")
+
+    plt.show(block=False)
+
+
+
+
+def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_path="results/roc_curve.png"):
+    """
+    Plots a single ROC curve using the  accumulated predictions from LOO-CV.
+
+    Parameters:
+    - y_true: Array of all true labels across LOO-CV.
+    - y_pred_probs: Array of predicted probabilities for the positive class.
+    - title: Title of the plot.
+    """
+    fpr, tpr, _ = roc_curve(y_true, y_pred_probs)
+    roc_auc = roc_auc_score(y_true, y_pred_probs)
+
+    plt.figure(figsize=(6, 5))
+    plt.plot(fpr, tpr, color='b', label=f"ROC Curve (AUC = {roc_auc:.3f})")
+
+    # Plot the diagonal (random chance)
+    plt.plot([0, 1], [0, 1], linestyle="--", color="gray", label="Random Guess")
+
+    plt.xlabel("False Positive Rate")
+    plt.ylabel("True Positive Rate")
+    plt.title(title)
+    plt.legend(loc="lower right")
+    plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+    plt.show(block=False)  # Prevents freezing in interactive environments
+
+
+def get_shap_explainer(model, X_train, model_type="tree"):
+    """
+    Select the correct SHAP explainer based on model type.
+
+    Args:
+        model: Trained model.
+        X_train: Training data (before PCA).
+        model_type: 'tree', 'linear', or 'kernel'.
+
+    Returns:
+        SHAP explainer and SHAP values.
+    """
+    if model_type == "tree":
+        # Tree (e.g., xgboost, adaboost, randomforest, decision tree)
+        explainer = shap.Explainer(model)
+    elif model_type == "linear":
+        # Linear (e.g., Logistici, Ridge, SVM)
+        explainer = shap.LinearExplainer(model, X_train)
+    else:  # KERNEL (e.g., SVM, GMM, LDA, QDA, etc.)
+        explainer = shap.KernelExplainer(model.predict, X_train)
+
+    shap_values = explainer(X_train)
+    """
+    # Print SHAP values
+    print("SHAP Values Summary:")
+    print(shap_values.values)  # Check if all values are ~0
+    return explainer, shap_values
+    """
+
+def plot_shap_summary(model, X_train, model_type="tree", save_path=None):
+    """
+    Generate SHAP summary plot.
+
+    Args:
+        model: Trained model.
+        X_train: Training data.
+        model_type: 'tree', 'linear', or 'kernel'.
+        save_path: Optional path to save the plot.
+    """
+    explainer, shap_values = get_shap_explainer(model, X_train, model_type)
+
+    plt.figure(figsize=(10, 6))
+    shap.summary_plot(shap_values, X_train, show=False)
+
+    if save_path:
+        plt.savefig(save_path, bbox_inches="tight")
+    plt.show(block=False)
+
+
+def plot_shap_bar(model, X_train, model_type="tree", save_path=None):
+    """
+    Generate SHAP bar chart for feature importance ranking.
+
+    Args:
+        model: Trained model.
+        X_train: Training data.
+        model_type: 'tree', 'linear', or 'kernel'.
+        save_path: Optional path to save the plot.
+    """
+    explainer, shap_values = get_shap_explainer(model, X_train, model_type)
+
+    plt.figure(figsize=(10, 6))
+    shap.summary_plot(shap_values, X_train, plot_type="bar", show=False)
+
+    if save_path:
+        plt.savefig(save_path, bbox_inches="tight")
+    plt.show(block=False)
+
+
+def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_path=None):
+    """
+    Generate SHAP dependence plot for a selected feature.
+
+    Args:
+        model: Trained model.
+        X_train: Training data.
+        feature_idx: Index of feature to analyze.
+        model_type: 'tree', 'linear', or 'kernel'.
+        save_path: Optional path to save the plot.
+    """
+    explainer, shap_values = get_shap_explainer(model, X_train, model_type)
+
+    plt.figure(figsize=(10, 6))
+    shap.dependence_plot(feature_idx, shap_values.values, X_train, show=False)
+
+    if save_path:
+        plt.savefig(save_path, bbox_inches="tight")
+    plt.show(block=False)
