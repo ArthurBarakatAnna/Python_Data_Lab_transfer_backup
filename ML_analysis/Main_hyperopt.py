@@ -32,7 +32,7 @@ smote_k_neighbors = 4  # SMOTE setting
 max_evals = 100 # number of evaluation round in hyperopt
 
 filename = config.DATA_PATH[selected_dataset]
-X, y = data_loader.load_data_from_excel(filename)
+X, y , feature_names = data_loader.load_data_from_excel(filename)
 
 # Define available models, training functions, and hyperparameter spaces
 models = {
@@ -293,7 +293,7 @@ plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model
                             save_path=f"results/roc_curve_{save_name}.png")
 
 # Plot the feature loadings on the PC
-plot_pca_feature_matrix(X, n_components=nb_PC, feature_names=None, title=f" PC Loadings Heatmap ({selected_model})",
+plot_pca_feature_matrix(X, n_components=nb_PC, feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
                             save_path=f"results/PC_loadings_heatmap{save_name}.png")
 
 # retrain the model on the whole dataset for SHAP

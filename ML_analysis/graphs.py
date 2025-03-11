@@ -222,6 +222,8 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     - X: NumPy ndarray, the dataset (shape: [n_samples, n_features])
     - n_components: Number of principal components to retain (default: all features or min(n_samples, n_features))
     - feature_names: List of feature names (default: generic names if None)
+    - title: Title of the heatmap
+    - save_path: Path to save the heatmap image
     """
     # Perform PCA
     pca = PCA(n_components=n_components)
@@ -238,9 +240,14 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
 
     # Plot heatmap
     plt.figure(figsize=(12, 6))
-    sns.heatmap(df_pca, annot=True, cmap="coolwarm", center=0, fmt=".2f", linewidths=0.5, cbar=True)
+    ax = sns.heatmap(df_pca, annot=True, cmap="coolwarm", center=0, fmt=".2f", linewidths=0.5, cbar=True)
     plt.title(title)
     plt.xlabel("Features")
     plt.ylabel("Principal Components")
+
+    # Adjust x-axis labels for readability
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right")  # Rotate at 45 degrees
+
+    # Save the figure safely
     plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)

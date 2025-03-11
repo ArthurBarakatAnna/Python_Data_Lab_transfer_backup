@@ -14,5 +14,8 @@ def load_data_from_excel(filename):
     X = df.iloc[:, :-1].values  # All columns except the last one
     y = df.iloc[:, -1].values   # Last column
 
-    return X, y
+    # Extract feature names (excluding the last column, which is assumed to be the label)
+    feature_names = df.columns[:-1].tolist()  # Convert Index to list
+
+    return X, y, feature_names
 
