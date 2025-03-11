@@ -1,10 +1,13 @@
 
-import seaborn as sns
-import shap
+from utility import *
+
+
 from sklearn.metrics import roc_curve,roc_auc_score
 import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
+import seaborn as sns
+import pandas as pd
 
 def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pred, fold):
     """
@@ -147,36 +150,6 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents freezing in interactive environments
 
-
-def get_shap_explainer(model, X_train, model_type="tree"):
-    """
-    Select the correct SHAP explainer based on model type.
-
-    Args:
-        model: Trained model.
-        X_train: Training data (before PCA).
-        model_type: 'tree', 'linear', or 'kernel'.
-
-    Returns:
-        SHAP explainer and SHAP values.
-    """
-    if model_type == "tree":
-        # Tree (e.g., xgboost, adaboost, randomforest, decision tree)
-        explainer = shap.Explainer(model)
-    elif model_type == "linear":
-        # Linear (e.g., Logistici, Ridge, SVM)
-        explainer = shap.LinearExplainer(model, X_train)
-    else:  # KERNEL (e.g., SVM, GMM, LDA, QDA, etc.)
-        explainer = shap.KernelExplainer(model.predict, X_train)
-
-    shap_values = explainer(X_train)
-    """
-    # Print SHAP values
-    print("SHAP Values Summary:")
-    print(shap_values.values)  # Check if all values are ~0
-    return explainer, shap_values
-    """
-
 def plot_shap_summary(model, X_train, model_type="tree", save_path=None):
     """
     Generate SHAP summary plot.
@@ -235,4 +208,39 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
 
     if save_path:
         plt.savefig(save_path, bbox_inches="tight")
+    plt.show(block=False)
+
+
+
+
+
+def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC loadings heatmap", save_path="results/PC_loadings_heatmap.png"):
+    """
+    Performs PCA on dataset X and plots a heatmap of PCA component loadings.
+
+    Parameters:
+    - X: NumPy ndarray, the dataset (shape: [n_samples, n_features])
+    - n_components: Number of principal components to retain (default: all features or min(n_samples, n_features))
+    - feature_names: List of feature names (default: generic names if None)
+    """
+    # Perform PCA
+    pca = PCA(n_components=n_components)
+    pca_components = pca.fit(X).components_
+
+    num_pcs, num_features = pca_components.shape
+
+    # Generate generic feature names if not provided
+    if feature_names is None:
+        feature_names = [f"Feature {i + 1}" for i in range(num_features)]
+
+    # Create DataFrame for easier visualization
+    df_pca = pd.DataFrame(pca_components, index=[f"PC{i + 1}" for i in range(num_pcs)], columns=feature_names)
+
+    # Plot heatmap
+    plt.figure(figsize=(12, 6))
+    sns.heatmap(df_pca, annot=True, cmap="coolwarm", center=0, fmt=".2f", linewidths=0.5, cbar=True)
+    plt.title(title)
+    plt.xlabel("Features")
+    plt.ylabel("Principal Components")
+    plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)

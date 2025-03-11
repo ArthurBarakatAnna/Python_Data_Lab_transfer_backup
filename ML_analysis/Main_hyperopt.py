@@ -7,7 +7,7 @@ import config
 import data_loader
 import ML_models
 import my_metrics
-import graphs
+from graphs import *
 import numpy as np
 import matplotlib.pyplot as plt
 import os
@@ -23,7 +23,7 @@ os.environ["LOKY_MAX_CPU_COUNT"] = "1"
 
 # Load dataset
 selected_dataset = "BIO03"
-selected_model = "KNN"
+selected_model = "SVM"
 do_PCA = True
 # Set parameters
 nb_PC = 14  # Number of principal components
@@ -155,8 +155,6 @@ def hyperopt_train(params):
 
 
 # Run Hyperparameter Optimization using LOO-CV
-import random
-
 trials = Trials()
 best_params = fmin(fn=hyperopt_train, space=models[selected_model]["hyperopt_space"], algo=tpe.suggest, max_evals=max_evals,
                    trials=trials,rstate=np.random.default_rng(random_seed))
@@ -283,19 +281,22 @@ elif selected_dataset == "BIO03":
     label_name = ["Arrested", "Developped"]
 
 # display how every point was plotted as the test set,
-graphs.plot_classification_results(X, all_y_true, y_test_pred_binary,title=f"Prediction Distribution ({selected_model})",
+plot_classification_results(X, all_y_true, y_test_pred_binary,title=f"Prediction Distribution ({selected_model})",
                              save_path=f"results/prediction_distribution_{save_name}.png")
 
 # Display and save Final Confusion Matrix
-graphs.plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
+plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
                              save_path=f"results/confusion_matrix_{save_name}.png")
 
 # Plot and save Final ROC Curve
-graphs.plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
+plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
                             save_path=f"results/roc_curve_{save_name}.png")
 
-# retrain the model on the whole dataset for SHAP
+# Plot the feature loadings on the PC
+plot_pca_feature_matrix(X, n_components=nb_PC, feature_names=None, title=f" PC Loadings Heatmap ({selected_model})",
+                            save_path=f"results/PC_loadings_heatmap{save_name}.png")
 
+# retrain the model on the whole dataset for SHAP
 # Standardize & PCA
 scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)
@@ -311,17 +312,16 @@ model_func = models[selected_model]["train_function"]
 model_params = best_params
 
 # Determine model type for
-model_type = "kernel"
-"""
+
 if selected_model in ["XGBoost", "AdaBoost"]:
     model_type = "tree"
-elif selected_model in ["Logistic", "Ridge","SVM"]:
+elif selected_model in ["Logistic", "Ridge","LDA"]:
     model_type = "linear"
 else:
     model_type = "kernel"  # Generic fallback
-"""
 
-"""
+
+#"""
 # Define the SVM model
 # Extract hyperparameters from the nested 'hyperopt_space' dictionary
 hyperparams = model_params.get("hyperopt_space", {})
@@ -333,11 +333,11 @@ threshold = hyperparams.get("threshold", 0.5)
 from sklearn.svm import SVC
 model = SVC(C=C, kernel=kernel, gamma=gamma, probability=True, random_state=42)
 model.fit(X_scaled, y)
-"""
+#"""
 # Run SHAP on the final trained model
-#graphs.plot_shap_summary(model, X_scaled, model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-#graphs.plot_shap_bar(model, X_scaled, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
-#graphs.plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
+plot_shap_summary(model, X_scaled, model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
+plot_shap_bar(model, X_scaled, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+#plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
 
 
 # Keep plots open for 20 seconds
