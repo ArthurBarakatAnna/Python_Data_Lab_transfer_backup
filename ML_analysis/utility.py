@@ -14,7 +14,7 @@ def get_shap_explainer(model, X_train, model_type="tree"):
         SHAP explainer and SHAP values.
     """
     if model_type == "tree":
-        # Tree (e.g., xgboost, adaboost, randomforest, decision tree)
+        # Tree (e.g., xgboost, randomforest, decision tree)
         explainer = shap.Explainer(model)
     elif model_type == "linear":
         # Linear (e.g., Logistici, Ridge, SVM)

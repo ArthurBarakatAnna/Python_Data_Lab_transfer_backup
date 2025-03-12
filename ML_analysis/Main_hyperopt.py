@@ -5,7 +5,7 @@ warnings.filterwarnings("ignore")
 from hyperopt import fmin, tpe, hp, Trials, STATUS_OK, space_eval
 import config
 import data_loader
-import ML_models
+from ML_models import *
 import my_metrics
 from graphs import *
 import numpy as np
@@ -29,7 +29,8 @@ do_PCA = True
 nb_PC = 14  # Number of principal components
 random_seed = 42  # Reproducibility
 smote_k_neighbors = 4  # SMOTE setting
-max_evals = 100 # number of evaluation round in hyperopt
+max_evals = 10 # number of evaluation round in hyperopt
+task = "classification" # define if you want a classification or regression
 
 filename = config.DATA_PATH[selected_dataset]
 X, y , feature_names = data_loader.load_data_from_excel(filename)
@@ -37,20 +38,20 @@ X, y , feature_names = data_loader.load_data_from_excel(filename)
 # Define available models, training functions, and hyperparameter spaces
 models = {
     "QDA": {
-        "train_function": ML_models.train_and_predict_qda,
+        "train_function": train_and_predict_qda,
         "hyperopt_space": {
             "reg_param": hp.uniform("reg_param", 0.01, 1.0),
             "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "LDA": {
-        "train_function": ML_models.train_and_predict_lda,
+        "train_function": train_and_predict_lda,
         "hyperopt_space": {
             "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "GMM": {
-        "train_function": ML_models.train_and_predict_gmm,
+        "train_function": train_and_predict_gmm,
         "hyperopt_space": {
             "n_components": hp.choice("n_components", [2, 3, 4, 5]),  # Allow multiple components
             "covariance_type": hp.choice("covariance_type", ["full", "tied", "diag", "spherical"]),
@@ -58,14 +59,14 @@ models = {
         }
     },
     "NB": {
-        "train_function": ML_models.train_and_predict_naive_bayes,
+        "train_function": train_and_predict_naive_bayes,
         "hyperopt_space": {
             "var_smoothing": hp.loguniform("var_smoothing", -9, -3),
             "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "SVM": {
-        "train_function": ML_models.train_and_predict_svm,
+        "train_function": train_and_predict_svm,
         "hyperopt_space": {
             "C": hp.uniform("C", 0.1, 10),
             "kernel": hp.choice("kernel", ["linear", "rbf", "sigmoid"]),
@@ -74,21 +75,21 @@ models = {
         }
     },
     "Ridge": {
-        "train_function": ML_models.train_and_predict_ridge,
+        "train_function": train_and_predict_ridge,
         "hyperopt_space": {
             "alpha": hp.uniform("alpha", 0.00, 10),
             "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "Logistic": {
-        "train_function": ML_models.train_and_predict_logistic,
+        "train_function": train_and_predict_logistic,
         "hyperopt_space": {
             "C": hp.uniform("C", 0.01, 5),
             "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "AdaBoost": {
-        "train_function": ML_models.train_and_predict_adaboost,
+        "train_function": train_and_predict_adaboost,
         "hyperopt_space": {
             "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
             "learning_rate": hp.uniform("learning_rate", 0.01, 1.0),
@@ -97,7 +98,7 @@ models = {
         }
     },
     "XGBoost": {
-        "train_function": ML_models.train_and_predict_xgboost,
+        "train_function": train_and_predict_xgboost,
         "hyperopt_space": {
             "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
             "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
@@ -107,7 +108,7 @@ models = {
         }
     },
     "KNN": {
-        "train_function": ML_models.train_and_predict_KNN,
+        "train_function": train_and_predict_KNN,
         "hyperopt_space": {
             "nearest_neighbor": hp.choice("nearest_neighbor", range(1, 20))
         }
@@ -146,10 +147,18 @@ def hyperopt_train(params):
             X_train_pca, X_valid_pca = X_train_scaled, X_valid_scaled
 
         # Train model with the given parameters
-        model_train_func = models[selected_model]["train_function"]
-        model, _, y_valid_pred = model_train_func(X_train_pca, y_train_res, X_valid_pca, params,do_threshold=True)
+        #model_train_func = models[selected_model]["train_function"]
+        #model, _, y_valid_pred = model_train_func(X_train_pca, y_train_res, X_valid_pca, params,do_threshold=True)
 
-        scores.append(accuracy_score(y_valid, y_valid_pred))
+        # Train and predict using the selected model
+        model = train_model(selected_model, X_train_pca, y_train_res, task, params)
+        y_train_pred, y_valid_pred = predict_model(model, X_train_pca, X_valid_pca, y_train_res, task,
+                                             apply_threshold=True)
+
+        # some plots require proba instead of binary classification
+        threshold = params.get("threshold", 0.5)
+        y_valid_pred_binary = [1 if pred >= threshold else 0 for pred in y_valid_pred]
+        scores.append(accuracy_score(y_valid, y_valid_pred_binary))
 
     return {"loss": -np.mean(scores), "status": STATUS_OK}
 
@@ -280,21 +289,25 @@ if selected_dataset == "BIO02":
 elif selected_dataset == "BIO03":
     label_name = ["Arrested", "Developped"]
 
-# display how every point was plotted as the test set,
-plot_classification_results(X, all_y_true, y_test_pred_binary,title=f"Prediction Distribution ({selected_model})",
-                             save_path=f"results/prediction_distribution_{save_name}.png")
-
 # Display and save Final Confusion Matrix
 plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
                              save_path=f"results/confusion_matrix_{save_name}.png")
+
+# Plot the feature loadings on the PC
+plot_pca_feature_matrix(X, n_components=nb_PC, feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
+                            save_path=f"results/PC_loadings_heatmap{save_name}.png")
+if do_PCA == True:
+    feature_names = [f"PC{i}" for i in range(1, nb_PC + 1)]
+
+# display how every point was plotted as the test set,
+plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,title=f"Prediction Distribution ({selected_model})",
+                             save_path=f"results/prediction_distribution_{save_name}.png")
 
 # Plot and save Final ROC Curve
 plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
                             save_path=f"results/roc_curve_{save_name}.png")
 
-# Plot the feature loadings on the PC
-plot_pca_feature_matrix(X, n_components=nb_PC, feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
-                            save_path=f"results/PC_loadings_heatmap{save_name}.png")
+
 
 # retrain the model on the whole dataset for SHAP
 # Standardize & PCA
@@ -307,13 +320,9 @@ if do_PCA == True:
 else:
     X_scaled = X_scaled[:,0:nb_PC]
 
-# Retrieve selected model function and parameters
-model_func = models[selected_model]["train_function"]
-model_params = best_params
-
 # Determine model type for
 
-if selected_model in ["XGBoost", "AdaBoost"]:
+if selected_model in ["XGBoost"]:
     model_type = "tree"
 elif selected_model in ["Logistic", "Ridge","LDA"]:
     model_type = "linear"
@@ -321,22 +330,13 @@ else:
     model_type = "kernel"  # Generic fallback
 
 
-#"""
-# Define the SVM model
-# Extract hyperparameters from the nested 'hyperopt_space' dictionary
-hyperparams = model_params.get("hyperopt_space", {})
-# Unpack hyperparameters in one line with default values
-C = hyperparams.get("C", 1)
-kernel = hyperparams.get("kernel", "rbf")
-gamma = hyperparams.get("gamma", "scale")
-threshold = hyperparams.get("threshold", 0.5)
-from sklearn.svm import SVC
-model = SVC(C=C, kernel=kernel, gamma=gamma, probability=True, random_state=42)
-model.fit(X_scaled, y)
+# Train and predict using the selected model
+model = train_model(selected_model, X_scaled, y, task="classification", model_params=best_params)
+
 #"""
 # Run SHAP on the final trained model
-plot_shap_summary(model, X_scaled, model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-plot_shap_bar(model, X_scaled, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+plot_shap_summary(model, X_scaled, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
+plot_shap_bar(model, X_scaled, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
 #plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
 
 

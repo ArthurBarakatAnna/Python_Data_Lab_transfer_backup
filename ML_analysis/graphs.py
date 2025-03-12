@@ -69,7 +69,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
 
-def plot_classification_results(X, y, y_pred, title="CVLOO Prediction Distribution",
+def plot_classification_results(X, y, y_pred, feature_names=None, title="CVLOO Prediction Distribution",
                                 save_path="results/prediction_distribution.png"):
     """
     Plots the first two features of X, showing the classification results.
@@ -90,7 +90,6 @@ def plot_classification_results(X, y, y_pred, title="CVLOO Prediction Distributi
     X = pca.fit_transform(X)
 
     fig, ax = plt.subplots(figsize=(6, 5))
-    ax.set_facecolor("grey")
 
     # Define colors and marker sizes
     colors = {
@@ -114,11 +113,12 @@ def plot_classification_results(X, y, y_pred, title="CVLOO Prediction Distributi
 
         ax.scatter(X[i, 0], X[i, 1], color=color, marker=marker, s=size, edgecolors="black")
 
-    ax.set_xlabel("Feature 1")
-    ax.set_ylabel("Feature 2")
+    ax.set_xlabel(feature_names[0])
+    ax.set_ylabel(feature_names[1])
     plt.title(title)
     plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     ax.set_title("Final Classification Results After CVLOO")
+    plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
 
     plt.show(block=False)
 
@@ -150,7 +150,7 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents freezing in interactive environments
 
-def plot_shap_summary(model, X_train, model_type="tree", save_path=None):
+def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_path=None):
     """
     Generate SHAP summary plot.
 
@@ -163,14 +163,14 @@ def plot_shap_summary(model, X_train, model_type="tree", save_path=None):
     explainer, shap_values = get_shap_explainer(model, X_train, model_type)
 
     plt.figure(figsize=(10, 6))
-    shap.summary_plot(shap_values, X_train, show=False)
+    shap.summary_plot(shap_values, X_train,feature_names=feat_names, show=False)
 
     if save_path:
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
 
-def plot_shap_bar(model, X_train, model_type="tree", save_path=None):
+def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=None):
     """
     Generate SHAP bar chart for feature importance ranking.
 
@@ -183,7 +183,7 @@ def plot_shap_bar(model, X_train, model_type="tree", save_path=None):
     explainer, shap_values = get_shap_explainer(model, X_train, model_type)
 
     plt.figure(figsize=(10, 6))
-    shap.summary_plot(shap_values, X_train, plot_type="bar", show=False)
+    shap.summary_plot(shap_values, X_train,feature_names=feat_names, plot_type="bar", show=False)
 
     if save_path:
         plt.savefig(save_path, bbox_inches="tight")
@@ -246,7 +246,7 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     plt.ylabel("Principal Components")
 
     # Adjust x-axis labels for readability
-    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right")  # Rotate at 45 degrees
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=20, ha="right")
 
     # Save the figure safely
     plt.savefig(save_path, bbox_inches="tight")

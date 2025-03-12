@@ -4,10 +4,59 @@ config.py
 Stores global configurations, file paths, and hyperparameters.
 """
 import os
+from sklearn.tree import DecisionTreeClassifier
 
 # Define data path
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data") # finds the directory where we are, and appends the data folder to it
 DATA_PATH = {
             "BIO03": os.path.join(DATA_DIR, "BIO03_clean_data.xlsx"),
             "BIO02": os.path.join(DATA_DIR, "BIO02_clean_data.xlsx")
+}
+
+DEFAULT_PARAMS = {
+    "XGBoost": {
+        "n_estimators": 100,
+        "learning_rate": 0.1,
+        "max_depth": 3,
+        "gamma": 0,
+        "reg_alpha": 0,
+        "reg_lambda": 1,
+        "min_child_weight": 1
+    },
+    "AdaBoost": {
+        "n_estimators": 100,
+        "learning_rate": 0.05,
+        "tree_depth": 2
+    },
+    "SVM": {
+        "C": 1.0,
+        "kernel": "linear",
+        "gamma": "scale",
+        "probability": True
+    },
+    "Ridge": {
+        "alpha": 1.0
+    },
+    "Logistic": {
+        "C": 1.0
+    },
+    "LinearRegression": {},  # No hyperparameters needed
+    "KNN": {
+        "n_neighbors": 4
+    },
+    "Dummy": {
+        "strategy": "most_frequent"
+    },
+    "GMM": {
+        "n_components": 2,
+        "covariance_type": "full",
+        "max_iter": 200
+    },
+    "NB": {
+        "var_smoothing": 0.05
+    },
+    "QDA": {
+        "reg_param": 0.1
+    },
+    "LDA": {}  # No hyperparameters needed
 }

@@ -3,9 +3,9 @@ warnings.filterwarnings("ignore")  # Ignore all warnings
 
 import config
 import data_loader
-import ML_models
+from ML_models import *
 import my_metrics
-import graphs
+from graphs import *
 import numpy as np
 import matplotlib.pyplot as plt
 import os
@@ -23,65 +23,65 @@ os.environ["LOKY_MAX_CPU_COUNT"] = "1"
 
 # Define the elements to extract from dict, these are the main parameters of the run
 # Load dataset
-selected_dataset = "BIO02"  # Change this to switch datasets
+selected_dataset = "BIO03"  # Change this to switch datasets
 # Select model easily by changing this variable
-selected_model = "KNN"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
+selected_model = "LinearRegression"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
 n_components = 14  # Number of principal components
 random_seed = 42  # Reproducibility
 smote_k_neighbors = 4  # SMOTE setting
-
+task = "classification" # define if you want a classification or regression
 # parameters of the run
-do_PCA = False
+do_PCA = True
 
 filename = config.DATA_PATH[selected_dataset]
-X, y = data_loader.load_data_from_excel(filename)
+X, y , feature_names = data_loader.load_data_from_excel(filename)
 print(f"Starting fold processing at {time.time()}")
 
 # Define available models and their parameters
 models = {
     #"QDA": {
-    #    "train_function": ML_models.train_and_predict_qda,
+    #    "train_function": train_and_predict_qda,
     #    "params": {"reg_param": 0.4, "threshold": 0.5}
     #},
-    "QDA": { # for bio 02
-        "train_function": ML_models.train_and_predict_qda,
-        "params": {"reg_param": 0.9815176760659183, "threshold": 0.8708189916685534}
+    "QDA": { # for bio 03
+        "train_function": train_and_predict_qda,
+        "params": {"reg_param": 0.5670920043945082, "threshold": 0.5886834300983982}
     },
     "LDA": {
-        "train_function": ML_models.train_and_predict_lda,
+        "train_function": train_and_predict_lda,
         "params": {"threshold": 0.5}
     },
     "GMM": {
-        "train_function": ML_models.train_and_predict_gmm,
-            "params": {"n_components": 2,"covariance_type":"full", "max_iter": 100}
+        "train_function": train_and_predict_gmm,
+            "params": {"n_components": 3,"covariance_type":"spherical", "max_iter": 100}
     },
     "NB": {
-        "train_function": ML_models.train_and_predict_naive_bayes,
-        "params": {"var_smoothing": 1e-9,  "threshold": 0.5}
+        "train_function": train_and_predict_naive_bayes,
+        "params": {"var_smoothing": 0.05,  "threshold": 0.5}
     },
     "SVM": { # for bio 3 without hyperopt
-        "train_function": ML_models.train_and_predict_svm,
+        "train_function": train_and_predict_svm,
         "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
     },
     #"SVM": { # for bio 03 best result with hyperopt
-    #    "train_function": ML_models.train_and_predict_svm,
+    #    "train_function": train_and_predict_svm,
     #    "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
     #},
    #"SVM": { #best result BIO02 without hyperopt
-    #    "train_function": ML_models.train_and_predict_svm,
+    #    "train_function": train_and_predict_svm,
     #    "params": {"C": 1, "kernel": "rbf", "gamma": "scale", "threshold": 0.5}
    # },
     "Ridge": {
-        "train_function": ML_models.train_and_predict_ridge,
+        "train_function": train_and_predict_ridge,
         "params": {"alpha": 1, "threshold": 0.5}
     },
     "Logistic": {
-        "train_function": ML_models.train_and_predict_logistic,
+        "train_function": train_and_predict_logistic,
         "params": {"C": 1.5, "threshold": 0.5}
     },
     #"AdaBoost": {
-    #    "train_function": ML_models.train_and_predict_adaboost,
+    #    "train_function": train_and_predict_adaboost,
      #   "params": {
      #       "n_estimators": 100,
      #       "learning_rate": 0.1,
@@ -90,16 +90,16 @@ models = {
       #  }
     #},
     "AdaBoost": {
-        "train_function": ML_models.train_and_predict_adaboost,
+        "train_function": train_and_predict_adaboost,
         "params": {
-            "n_estimators": 200,
-            "learning_rate": 0.85,
-            "tree_depth": 5,
-            "threshold": 0.58
+            "n_estimators": 100,
+            "learning_rate": 0.928610632403142,
+            "tree_depth": 3,
+            "threshold": 0.6391109860989143
         }
     },
     "XGBoost": {
-        "train_function": ML_models.train_and_predict_xgboost,
+        "train_function": train_and_predict_xgboost,
         "params": {
             "n_estimators": 200,
             "learning_rate": 0.1,
@@ -113,15 +113,15 @@ models = {
         }
     },
     "KNN": {
-        "train_function": ML_models.train_and_predict_KNN,
+        "train_function": train_and_predict_KNN,
         "params": {"nearest_neighbor": 5}
     },
     "LinearRegression": {
-        "train_function": ML_models.train_and_predict_linear_regression,
+        "train_function": train_and_predict_linear_regression,
         "params": {}
     },
     "Dummy": {
-        "train_function": ML_models.train_and_predict_dummy,
+        "train_function": train_and_predict_dummy,
         "params": {"strategy": "most_frequent"}
     }
 }
@@ -129,6 +129,7 @@ models = {
 # Initialize storage for predictions and true labels
 all_y_true = []
 all_y_pred = []
+
 
 # Leave-One-Out Cross-Validation (LOO-CV)
 loo = LeaveOneOut()
@@ -170,7 +171,11 @@ for train_index, test_index in splits:
     model_params = models[selected_model]["params"]
 
     # Train and predict using the selected model
-    model, y_train_pred, y_pred = model_train_func(X_train_pca, y_train_resampled, X_test_pca, model_params,do_threshold=False)
+    #model, y_train_pred, y_pred = model_train_func(X_train_pca, y_train_resampled, X_test_pca, model_params,do_threshold=False)
+
+    # Train and predict using the selected model
+    model = train_model(selected_model, X_train_pca, y_train_resampled, task, model_params)
+    y_train_pred, y_pred = predict_model(model, X_train_pca, X_test_pca, y_train_resampled, task, apply_threshold=True)
 
     # Store true and predicted labels
     all_y_true.append(y_test[0])
@@ -214,19 +219,54 @@ if selected_dataset == "BIO02":
 elif selected_dataset == "BIO03":
     label_name = ["Arrested", "Developped"]
 
-# display how every point was plotted as the test set,
-graphs.plot_classification_results(X, all_y_true, y_test_pred_binary,title=f"Prediction Distribution ({selected_model})",
-                             save_path=f"results/prediction_distribution_{save_name}.png")
 
 # Display and save Final Confusion Matrix
-graphs.plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
+plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
                              save_path=f"results/confusion_matrix_{save_name}.png")
+# Plot the feature loadings on the PC
+plot_pca_feature_matrix(X, n_components=n_components, feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
+                            save_path=f"results/PC_loadings_heatmap{save_name}.png")
+if do_PCA == True:
+    feature_names = [f"PC{i}" for i in range(1, n_components + 1)]
+
+# display how every point was plotted as the test set,
+plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,title=f"Prediction Distribution ({selected_model})",
+                             save_path=f"results/prediction_distribution_{save_name}.png")
 
 # Plot and save Final ROC Curve
-graphs.plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
+plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
                             save_path=f"results/roc_curve_{save_name}.png")
 
+# retrain the model on the whole dataset for SHAP
+# Standardize & PCA
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+if do_PCA == True:
+    pca = PCA(n_components=n_components)
+    X_scaled = pca.fit_transform(X_scaled)
+else:
+    X_scaled = X_scaled[:,0:n_components]
+
+# Determine model type for
+
+if selected_model in ["XGBoost"]:
+    model_type = "tree"
+elif selected_model in ["Logistic", "Ridge","LDA"]:
+    model_type = "linear"
+else:
+    model_type = "kernel"  # Generic fallback
+
+
+# Train and predict using the selected model
+model = train_model(selected_model, X_scaled, y, task="classification", model_params=model_params)
+
+#"""
+# Run SHAP on the final trained model
+plot_shap_summary(model, X_scaled, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
+plot_shap_bar(model, X_scaled, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+#plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
 
 
 # Keep plots open for 20 seconds
-plt.pause(60)
+plt.pause(180)

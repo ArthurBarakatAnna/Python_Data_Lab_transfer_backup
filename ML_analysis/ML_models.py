@@ -5,22 +5,197 @@ Contains different machine learning models used for data analysis.
 Each function represents a separate model.
 
 """
-import utility
-import numpy as np
-from xgboost import XGBClassifier
-from sklearn.ensemble import AdaBoostClassifier
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.linear_model import LinearRegression
-from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis, LinearDiscriminantAnalysis
-from sklearn.neighbors import KNeighborsClassifier
-from sklearn.svm import SVC
-from sklearn.linear_model import Ridge
-from sklearn.dummy import DummyClassifier
-from sklearn.mixture import GaussianMixture
-from sklearn.naive_bayes import GaussianNB
+
 
 # for the train set, to see if we overfit
 from sklearn.metrics import accuracy_score
+from xgboost import XGBClassifier, XGBRegressor
+from sklearn.ensemble import AdaBoostClassifier,AdaBoostRegressor
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.linear_model import Ridge, LogisticRegression, LinearRegression
+from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis, LinearDiscriminantAnalysis
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.svm import SVC, SVR
+from sklearn.dummy import DummyClassifier, DummyRegressor
+from sklearn.mixture import GaussianMixture
+from sklearn.naive_bayes import GaussianNB
+from config import DEFAULT_PARAMS  # Import hyperparameter defaults
+import inspect  # Import inspect module to check function signatures
+
+def get_model(model_name, task="classification", model_params=None,seed = 42):
+    """
+    Initializes the correct model with given hyperparameters for either classification or regression.
+
+    Args:
+        model_name (str): Model name (e.g., "SVM", "XGBoost", "GMM").
+        task (str): Either "classification" or "regression".
+        model_params (dict): Hyperparameters for the model.
+
+    Returns:
+        model: Initialized (untrained) model.
+    """
+    if model_params is None:
+        model_params = {}
+
+    # Dictionary-based model selection (classification vs regression versions)
+    model_constructors = {
+        "XGBoost": {
+            "regression": XGBRegressor,
+            "classification": XGBClassifier,
+        },
+        "AdaBoost": {
+            "regression": AdaBoostRegressor,
+            "classification": AdaBoostClassifier
+        },
+        "SVM": {
+            "regression": SVR,
+            "classification": SVC
+
+        },
+        "Ridge": {
+            "regression": Ridge,
+            "classification": Ridge
+        },
+        "Logistic": {
+            "regression": LogisticRegression,
+            "classification": LogisticRegression
+        },
+        "LinearRegression": {
+            "regression": LinearRegression,
+            "classification": LinearRegression
+        },
+        "KNN": {
+            "classification": KNeighborsClassifier
+        },
+        "Dummy": {
+            "regression": DummyRegressor,
+            "classification": DummyClassifier,
+        },
+        "GMM": {
+            "classification": GaussianMixture
+        },
+        "NB": {
+            "regression": GaussianNB,
+            "classification": GaussianNB
+        },
+        "QDA": {
+            "regression": QuadraticDiscriminantAnalysis,
+            "classification": QuadraticDiscriminantAnalysis
+        },
+
+        "LDA": {
+            "regression": LinearDiscriminantAnalysis,
+            "classification": LinearDiscriminantAnalysis
+        }
+    }
+
+    # Ensure the model exists
+    if model_name not in model_constructors:
+        raise ValueError(f"Model {model_name} not recognized!")
+
+    # Ensure the task is supported for this model
+    if task not in model_constructors[model_name]:
+        raise ValueError(f"Model {model_name} does not support task '{task}'.")
+
+    # Get default parameters
+    default_params = DEFAULT_PARAMS.get(model_name, {})
+
+    # Merge user-defined parameters, keeping defaults for missing ones
+    # {**dict1,**dict2} merges two dicts
+    final_params = {**default_params, **{k: v for k, v in model_params.items() if k in default_params}}
+
+    # Special Case for AdaBoost: Manually create the base estimator it needs, as we cannot give it in default param
+    if model_name == "AdaBoost":
+        tree_depth = final_params.pop("tree_depth", 2)  # Remove tree_depth from params
+        final_params["estimator"] = DecisionTreeClassifier(max_depth=tree_depth)  # Set base estimator
+
+    # Instantiate the model with its parameters
+    model_class = model_constructors[model_name][task]
+    if "random_state" in inspect.signature(model_class).parameters:
+        final_params["random_state"] = seed
+
+    # **final params transforms params = {"n_estimators": 100, "learning_rate": 0.05} into (n_estimators=100, learning_rate=0.05)
+    model = model_class(**final_params)
+
+    return model
+
+def train_model(model_name, X_train, y_train, task="classification", model_params=None):
+    """
+    Trains a machine learning model and returns the trained model.
+
+    Args:
+        model_name (str): The name of the model (e.g., "SVM", "XGBoost").
+        X_train (ndarray): Training feature set.
+        y_train (array): Training labels.
+        task (str): Either "classification" or "regression".
+        hyperparams (dict): Optional hyperparameters for the model.
+
+    Returns:
+        model: Trained model.
+    """
+
+    # Get the model from our modular function
+    model = get_model(model_name, task=task, model_params=model_params)
+
+    # Train the model
+    model.fit(X_train, y_train)
+
+    return model
+
+import numpy as np
+from sklearn.metrics import accuracy_score
+
+def predict_model(model, X_train, X_test, y_train=None, task="classification", apply_threshold=False, threshold=0.5):
+    """
+    Makes predictions using a trained model.
+
+    Args:
+        model: Trained model.
+        X_train (ndarray): Training feature set (for computing accuracy).
+        X_test (ndarray): Test feature set.
+        y_train (ndarray, optional): Training labels (for computing accuracy).
+        task (str): Either "classification" or "regression".
+        apply_threshold (bool): Whether to apply a threshold for binary classification.
+        threshold (float): Threshold for classification.
+
+    Returns:
+        y_train_pred: Predictions for training data.
+        y_test_pred: Predictions for test data.
+    """
+
+    # Predict based on the model type
+    if task == "classification":
+        if hasattr(model, "predict_proba"):  # If model supports probability predictions
+            y_train_proba = model.predict_proba(X_train)
+            y_test_proba = model.predict_proba(X_test)
+
+            # WARNING Handle cases where `predict_proba` returns 1D instead of 2D
+            if len(y_train_proba.shape) == 1:  # If it's 1D, use it directly
+                y_train_pred = y_train_proba
+                y_test_pred = y_test_proba
+            else:
+                y_train_pred = y_train_proba[:, 1]  # Get probability for class 1
+                y_test_pred = y_test_proba[:, 1]
+
+        else:  # Model does not support `predict_proba`, use `predict`
+            y_train_pred = model.predict(X_train)
+            y_test_pred = model.predict(X_test)
+
+        # Ensure y_train_pred is binary before computing accuracy
+        if not np.array_equal(np.unique(y_train_pred), [0, 1]):
+            y_train_pred_binary = (y_train_pred >= threshold).astype(int)
+        else:
+            y_train_pred_binary = y_train_pred
+        train_accuracy = accuracy_score(y_train, y_train_pred_binary)
+        print(f"Training Accuracy: {train_accuracy:.4f}")
+
+    else:  # Regression case
+        y_train_pred = model.predict(X_train)
+        y_test_pred = model.predict(X_test)
+
+    return y_train_pred, y_test_pred
+
+
 
 
 
