@@ -70,7 +70,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
 
-def plot_classification_results(X, y, y_pred, feature_names=None, title="CVLOO Prediction Distribution",
+def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0,1], title="CVLOO Prediction Distribution",
                                 save_path="results/prediction_distribution.png"):
     """
     Plots the first two features of X, showing the classification results.
@@ -112,10 +112,10 @@ def plot_classification_results(X, y, y_pred, feature_names=None, title="CVLOO P
         marker = "^" if true_label == 0 else "o"  # Triangle for Class 0, Circle for Class 1
         size = sizes[true_label]  # Size based on class (Class 1 is double)
 
-        ax.scatter(X[i, 0], X[i, 1], color=color, marker=marker, s=size, edgecolors="black")
+        ax.scatter(X[i, feat_to_plot[0]], X[i, feat_to_plot[1]], color=color, marker=marker, s=size, edgecolors="black")
 
-    ax.set_xlabel(feature_names[0])
-    ax.set_ylabel(feature_names[1])
+    ax.set_xlabel(feature_names[feat_to_plot[0]])
+    ax.set_ylabel(feature_names[feat_to_plot[1]])
     plt.title(title)
     plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     ax.set_title("Final Classification Results After CVLOO")
@@ -160,8 +160,15 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
         X_train: Training data.
         model_type: 'tree', 'linear', or 'kernel'.
         save_path: Optional path to save the plot.
+
+    Returns:
+        SHAP feature ranking
     """
     explainer, shap_values = get_shap_explainer(model, X_train, model_type)
+
+    # Compute mean absolute SHAP values for ranking, then rank them based on importance
+    mean_abs_shap = np.abs(shap_values.values).mean(axis=0)
+    feature_ranking = sorted(zip(feat_names, mean_abs_shap), key=lambda x: x[1], reverse=True)
 
     plt.figure(figsize=(10, 6))
     shap.summary_plot(shap_values, X_train,feature_names=feat_names, show=False)
@@ -170,6 +177,7 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
+    return feature_ranking
 
 def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=None):
     """
@@ -180,8 +188,15 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
         X_train: Training data.
         model_type: 'tree', 'linear', or 'kernel'.
         save_path: Optional path to save the plot.
+
+    Returns:
+        SHAP feature ranking
     """
     explainer, shap_values = get_shap_explainer(model, X_train, model_type)
+
+    # Compute mean absolute SHAP values for ranking, then rank them based on importance
+    mean_abs_shap = np.abs(shap_values.values).mean(axis=0)
+    feature_ranking = sorted(zip(feat_names, mean_abs_shap), key=lambda x: x[1], reverse=True)
 
     plt.figure(figsize=(10, 6))
     shap.summary_plot(shap_values, X_train,feature_names=feat_names, plot_type="bar", show=False)
@@ -190,6 +205,7 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
+    return feature_ranking
 
 def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_path=None):
     """

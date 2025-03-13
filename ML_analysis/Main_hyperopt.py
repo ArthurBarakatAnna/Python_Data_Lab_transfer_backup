@@ -43,6 +43,7 @@ preprocessing_param = {
     "STAND": {"do_standardize": True},
 }
 
+# load data and it's path
 filename = config.DATA_PATH[selected_dataset]
 X, y , feature_names = data_loader.load_data_from_excel(filename)
 
@@ -212,7 +213,7 @@ if preprocessing_param["PCA"]["do_PCA"] == True:
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
-plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,title=f"Prediction Distribution ({selected_model})",
+plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution ({selected_model})",
                              save_path=f"results/prediction_distribution_{save_name}.png")
 
 # Plot and save Final ROC Curve
@@ -247,9 +248,15 @@ model = train_model(selected_model, X_scaled, y, task="classification", model_pa
 
 # Run SHAP on the final trained model
 plot_shap_summary(model, X_scaled, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-plot_shap_bar(model, X_scaled, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+feature_ranking = plot_shap_bar(model, X_scaled, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
 #plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
 
+
+# display the classification but on the two most important features according to SHAP
+top_features = [feature_ranking[i][0] for i in range(2)]
+top_feature_indices = [feature_names.index(feat) for feat in top_features]
+plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution ({selected_model})",
+                             save_path=f"results/prediction_distribution_{save_name}.png")
 
 # Keep plots open for 20 seconds
 plt.pause(180)
