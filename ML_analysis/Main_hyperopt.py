@@ -20,9 +20,12 @@ from imblearn.over_sampling import SMOTE
 from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score, confusion_matrix
 from functools import partial
 
-# Prevent Joblib multiprocessing issues
-os.environ["JOBLIB_MULTIPROCESSING"] = "0"
-os.environ["LOKY_MAX_CPU_COUNT"] = "1"
+# Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
+# note that hyperopt isn't multiprocessing so far
+#os.environ["LOKY_MAX_CPU_COUNT"] = "32"  # Limits Joblib
+os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
+#os.environ["MKL_NUM_THREADS"] = "32"  # Limits MKL (Scikit-learn)
+#os.environ["OPENBLAS_NUM_THREADS"] = "32"  # Limits OpenBLAS (numpy)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
@@ -121,8 +124,9 @@ splits = list(loo.split(X))
 
 # %% RUN HYPEROPT
 trials = Trials()
-best_params = fmin(fn=partial(hyperopt_train, X=X, y=y,splits=splits,seed=seed,task=task,selected_model=selected_model,preprocessing_param=preprocessing_param), space=models[selected_model]["hyperopt_space"], algo=tpe.suggest, max_evals=max_evals,
-                   trials=trials,rstate=np.random.default_rng(seed))
+best_params = fmin(fn=partial(hyperopt_train, X=X, y=y,splits=splits,seed=seed,task=task,selected_model=selected_model,
+                              preprocessing_param=preprocessing_param), space=models[selected_model]["hyperopt_space"],
+                              algo=tpe.suggest, max_evals=max_evals,trials=trials,rstate=np.random.default_rng(seed))
 # Extract best kernel as best_params has indexes for hp.choice lists
 best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
