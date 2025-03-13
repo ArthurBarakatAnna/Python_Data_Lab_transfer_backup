@@ -4,7 +4,7 @@ warnings.filterwarnings("ignore")  # Ignore all warnings
 import config
 import data_loader
 from ML_models import *
-import my_metrics
+from my_metrics import *
 from graphs import *
 import numpy as np
 import matplotlib.pyplot as plt
@@ -45,43 +45,33 @@ models = {
     #    "params": {"reg_param": 0.4, "threshold": 0.5}
     #},
     "QDA": { # for bio 03
-        "train_function": train_and_predict_qda,
         "params": {"reg_param": 0.5670920043945082, "threshold": 0.5886834300983982}
     },
     "LDA": {
-        "train_function": train_and_predict_lda,
         "params": {"threshold": 0.5}
     },
     "GMM": {
-        "train_function": train_and_predict_gmm,
             "params": {"n_components": 3,"covariance_type":"spherical", "max_iter": 100}
     },
     "NB": {
-        "train_function": train_and_predict_naive_bayes,
         "params": {"var_smoothing": 0.05,  "threshold": 0.5}
     },
-    "SVM": { # for bio 3 without hyperopt
-        "train_function": train_and_predict_svm,
-        "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
-    },
-    #"SVM": { # for bio 03 best result with hyperopt
-    #    "train_function": train_and_predict_svm,
-    #    "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
+    #"SVM": { # for bio 3 without hyperopt
+    #    "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
     #},
+    "SVM": { # for bio 03 best result with hyperopt
+        "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
+    },
    #"SVM": { #best result BIO02 without hyperopt
-    #    "train_function": train_and_predict_svm,
     #    "params": {"C": 1, "kernel": "rbf", "gamma": "scale", "threshold": 0.5}
    # },
     "Ridge": {
-        "train_function": train_and_predict_ridge,
         "params": {"alpha": 1, "threshold": 0.5}
     },
     "Logistic": {
-        "train_function": train_and_predict_logistic,
         "params": {"C": 1.5, "threshold": 0.5}
     },
     #"AdaBoost": {
-    #    "train_function": train_and_predict_adaboost,
      #   "params": {
      #       "n_estimators": 100,
      #       "learning_rate": 0.1,
@@ -90,7 +80,6 @@ models = {
       #  }
     #},
     "AdaBoost": {
-        "train_function": train_and_predict_adaboost,
         "params": {
             "n_estimators": 100,
             "learning_rate": 0.928610632403142,
@@ -99,7 +88,6 @@ models = {
         }
     },
     "XGBoost": {
-        "train_function": train_and_predict_xgboost,
         "params": {
             "n_estimators": 200,
             "learning_rate": 0.1,
@@ -113,15 +101,12 @@ models = {
         }
     },
     "KNN": {
-        "train_function": train_and_predict_KNN,
         "params": {"nearest_neighbor": 5}
     },
     "LinearRegression": {
-        "train_function": train_and_predict_linear_regression,
         "params": {}
     },
     "Dummy": {
-        "train_function": train_and_predict_dummy,
         "params": {"strategy": "most_frequent"}
     }
 }
@@ -167,16 +152,18 @@ for train_index, test_index in splits:
         X_test_pca = X_test_scaled
 
     # Retrieve selected model function and parameters
-    model_train_func = models[selected_model]["train_function"]
     model_params = models[selected_model]["params"]
 
     # Train and predict using the selected model
     #model, y_train_pred, y_pred = model_train_func(X_train_pca, y_train_resampled, X_test_pca, model_params,do_threshold=False)
 
     # Train and predict using the selected model
-    model = train_model(selected_model, X_train_pca, y_train_resampled, task, model_params)
-    y_train_pred, y_pred = predict_model(model, X_train_pca, X_test_pca, y_train_resampled, task, apply_threshold=True)
-
+    #model = train_model(selected_model, X_train_pca, y_train_resampled, task, model_params)
+    #y_train_pred, y_pred = predict_model(model, X_train_pca, X_test_pca, y_train_resampled, task, apply_threshold=True)
+    threshold = model_params.get("threshold", 0.5)
+    model = train_model(selected_model, X_train_pca, y_train_resampled, task="classification", model_params=model_params, threshold=threshold)
+    # train model and do validation prediction
+    y_pred = make_prediction(model, X_test_pca, task="classification")
     # Store true and predicted labels
     all_y_true.append(y_test[0])
     all_y_pred.append(y_pred[0])
@@ -189,24 +176,7 @@ y_test_pred_binary = [1 if pred >= threshold else 0 for pred in all_y_pred]
 final_conf_matrix = confusion_matrix(all_y_true, y_test_pred_binary, labels=[0, 1])
 
 # Compute final performance metrics
-final_accuracy = accuracy_score(all_y_true, y_test_pred_binary)
-final_auc = roc_auc_score(all_y_true, all_y_pred)
-final_recall = recall_score(all_y_true, y_test_pred_binary, zero_division=0)
-final_precision = precision_score(all_y_true, y_test_pred_binary, zero_division=0)
-final_balanced_accuracy = (final_recall + final_precision) / 2
-final_f1 = (2 * final_precision * final_recall) / (final_precision + final_recall) if (final_precision + final_recall) > 0 else 0
-fnr_value, npv_value = my_metrics.compute_fnr_npv(all_y_true, y_test_pred_binary)
-
-# Print Final Model Performance
-print(f"\nFinal Model Performance with Leave-One-Out CV:")
-print(f"Accuracy: {final_accuracy:.4f}")
-print(f"Balanced Accuracy: {final_balanced_accuracy:.4f}")
-print(f"AUC: {final_auc:.4f}")
-print(f"Recall: {final_recall:.4f}")
-print(f"Precision: {final_precision:.4f}")
-print(f"NPV: {npv_value:.4f}")
-print(f"FNR: {fnr_value:.4f}")
-print(f"F1-score: {final_f1:.4f}")
+metrics = compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold)
 
 
 # prepare name from dict

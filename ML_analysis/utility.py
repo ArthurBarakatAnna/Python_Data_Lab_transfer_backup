@@ -1,36 +1,10 @@
 # file to add nice for specific checks
-import shap
+
 import numpy as np
 # for the train set, to see if we overfit
 from sklearn.metrics import accuracy_score
 
-def get_shap_explainer(model, X_train, model_type="tree"):
-    """
-    Select the correct SHAP explainer based on model type.
 
-    Args:
-        model: Trained model.
-        X_train: Training data (before PCA).
-        model_type: 'tree', 'linear', or 'kernel'.
-
-    Returns:
-        SHAP explainer and SHAP values.
-    """
-    if model_type == "tree":
-        # Tree (e.g., xgboost, randomforest, decision tree)
-        explainer = shap.Explainer(model)
-    elif model_type == "linear":
-        # Linear (e.g., Logistici, Ridge, SVM)
-        explainer = shap.LinearExplainer(model, X_train)
-    else:  # KERNEL (e.g., SVM, GMM, LDA, QDA, etc.)
-        explainer = shap.KernelExplainer(model.predict, X_train)
-
-    shap_values = explainer(X_train)
-
-    # Print SHAP values
-    #print("SHAP Values Summary:")
-    #print(shap_values.values)  # Check if all values are ~0
-    return explainer, shap_values
 
 def print_acc_score(y,y_pred,threshold):
     # Ensure y_train_pred is binary before computing accuracy
@@ -40,3 +14,37 @@ def print_acc_score(y,y_pred,threshold):
         y_pred_binary = y_pred
     train_accuracy = accuracy_score(y, y_pred_binary)
     print(f"Training Accuracy: {train_accuracy:.4f}")
+
+def generate_save_name(selected_dataset, selected_model, best_params, max_length=200):
+    """
+    Generates a filename-friendly string from selected dataset, model, and best hyperparameters.
+
+    Args:
+        selected_dataset (str): Name of the selected dataset.
+        selected_model (str): Name of the selected model.
+        best_params (dict): Dictionary of best hyperparameters.
+        max_length (int): Maximum allowed length for the filename (default: 200).
+
+    Returns:
+        str: A cleaned filename string.
+    """
+    # Filter only numerical and string hyperparameters
+    filtered_params = {k: v for k, v in best_params.items() if isinstance(v, (int, float, str))}
+
+    # Convert dictionary to a string-friendly format
+    params_str = "_".join(f"{key}_{value}" for key, value in filtered_params.items())
+
+    # Ensure the filename has no spaces or special characters
+    params_str = params_str.replace(" ", "_").replace("{", "").replace("}", "").replace(":", "").replace(",", "_")
+
+    # Create a valid filename
+    save_name = f"{selected_dataset}_{selected_model}_hyperparam_{params_str}"
+
+    # Ensure filename does not exceed the length limit (Windows has a 255 character limit)
+    if len(save_name) > max_length:
+        save_name = save_name[:max_length]  # Truncate if too long
+
+    print("Final Save Name:", save_name)
+
+    return save_name
+
