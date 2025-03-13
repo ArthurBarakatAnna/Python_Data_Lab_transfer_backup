@@ -25,7 +25,7 @@ os.environ["LOKY_MAX_CPU_COUNT"] = "1"
 # Load dataset
 selected_dataset = "BIO03"  # Change this to switch datasets
 # Select model easily by changing this variable
-selected_model = "LinearRegression"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
+selected_model = "SVM"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
 n_components = 14  # Number of principal components
 random_seed = 42  # Reproducibility

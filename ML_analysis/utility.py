@@ -1,5 +1,8 @@
 # file to add nice for specific checks
 import shap
+import numpy as np
+# for the train set, to see if we overfit
+from sklearn.metrics import accuracy_score
 
 def get_shap_explainer(model, X_train, model_type="tree"):
     """
@@ -28,3 +31,12 @@ def get_shap_explainer(model, X_train, model_type="tree"):
     #print("SHAP Values Summary:")
     #print(shap_values.values)  # Check if all values are ~0
     return explainer, shap_values
+
+def print_acc_score(y,y_pred,threshold):
+    # Ensure y_train_pred is binary before computing accuracy
+    if not np.array_equal(np.unique(y_pred), [0, 1]):
+        y_pred_binary = (y_pred >= threshold).astype(int)
+    else:
+        y_pred_binary = y_pred
+    train_accuracy = accuracy_score(y, y_pred_binary)
+    print(f"Training Accuracy: {train_accuracy:.4f}")

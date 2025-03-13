@@ -7,8 +7,7 @@ Each function represents a separate model.
 """
 
 
-# for the train set, to see if we overfit
-from sklearn.metrics import accuracy_score
+
 from xgboost import XGBClassifier, XGBRegressor
 from sklearn.ensemble import AdaBoostClassifier,AdaBoostRegressor
 from sklearn.tree import DecisionTreeClassifier
@@ -21,6 +20,7 @@ from sklearn.mixture import GaussianMixture
 from sklearn.naive_bayes import GaussianNB
 from config import DEFAULT_PARAMS  # Import hyperparameter defaults
 import inspect  # Import inspect module to check function signatures
+from utility import *
 
 def get_model(model_name, task="classification", model_params=None,seed = 42):
     """
@@ -181,13 +181,7 @@ def predict_model(model, X_train, X_test, y_train=None, task="classification", a
             y_train_pred = model.predict(X_train)
             y_test_pred = model.predict(X_test)
 
-        # Ensure y_train_pred is binary before computing accuracy
-        if not np.array_equal(np.unique(y_train_pred), [0, 1]):
-            y_train_pred_binary = (y_train_pred >= threshold).astype(int)
-        else:
-            y_train_pred_binary = y_train_pred
-        train_accuracy = accuracy_score(y_train, y_train_pred_binary)
-        print(f"Training Accuracy: {train_accuracy:.4f}")
+        print_acc_score(y_train,y_train_pred,threshold)
 
     else:  # Regression case
         y_train_pred = model.predict(X_train)
