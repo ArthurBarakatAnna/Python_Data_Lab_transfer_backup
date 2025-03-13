@@ -29,7 +29,7 @@ do_PCA = True
 nb_PC = 14  # Number of principal components
 random_seed = 42  # Reproducibility
 smote_k_neighbors = 4  # SMOTE setting
-max_evals = 10 # number of evaluation round in hyperopt
+max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 
 filename = config.DATA_PATH[selected_dataset]
@@ -146,17 +146,10 @@ def hyperopt_train(params):
         else:
             X_train_pca, X_valid_pca = X_train_scaled, X_valid_scaled
 
-        # Train model with the given parameters
-        #model_train_func = models[selected_model]["train_function"]
-        #model, _, y_valid_pred = model_train_func(X_train_pca, y_train_res, X_valid_pca, params,do_threshold=True)
-
-        # Train and predict using the selected model
-        model = train_model(selected_model, X_train_pca, y_train_res, task, params)
-        y_train_pred, y_valid_pred = predict_model(model, X_train_pca, X_valid_pca, y_train_res, task,
-                                             apply_threshold=True)
-
-        # some plots require proba instead of binary classification
         threshold = params.get("threshold", 0.5)
+        model = train_model(selected_model, X_train_pca, y_train_res, task="classification", model_params=params, threshold=threshold)
+        # train model and do validation prediction
+        y_valid_pred = make_prediction(model, X_valid_pca, task="classification")
         y_valid_pred_binary = [1 if pred >= threshold else 0 for pred in y_valid_pred]
         scores.append(accuracy_score(y_valid, y_valid_pred_binary))
 
@@ -225,18 +218,18 @@ for train_index, test_index in splits:
         X_test_pca = X_test_scaled
 
     # Retrieve selected model function and parameters
-    model_train_func = models[selected_model]["train_function"]
-    model_params = best_params
-
-    # Train and predict using the selected model
-    model, y_train_pred, y_pred = model_train_func(X_train_pca, y_train_resampled, X_test_pca, model_params["hyperopt_space"])
+    threshold = best_params["hyperopt_space"].get("threshold", 0.5)
+    model = train_model(selected_model, X_train_pca, y_train_resampled, task="classification", model_params=best_params["hyperopt_space"],
+                        threshold=threshold)
+    # train model and do validation prediction
+    y_pred = make_prediction(model, X_test_pca, task="classification")
 
     # Store true and predicted labels
     all_y_true.append(y_test[0])
     all_y_pred.append(y_pred[0])
 
 # some plots require proba instead of binary classification
-threshold = model_params["hyperopt_space"].get("threshold", 0.5)
+threshold = best_params["hyperopt_space"].get("threshold", 0.5)
 y_test_pred_binary = [1 if pred >= threshold else 0 for pred in all_y_pred]
 
 # Compute final confusion matrix using all predictions
@@ -265,7 +258,7 @@ print(f"F1-score: {final_f1:.4f}")
 
 # prepare name from dict
 # Filter only numerical and string hyperparameters
-filtered_params = {k: v for k, v in model_params.items() if isinstance(v, (int, float, str))}
+filtered_params = {k: v for k, v in best_params["hyperopt_space"].items() if isinstance(v, (int, float, str))}
 
 # Convert dictionary to a string-friendly format
 params_str = "_".join(f"{key}_{value}" for key, value in filtered_params.items())
@@ -331,7 +324,7 @@ else:
 
 
 # Train and predict using the selected model
-model = train_model(selected_model, X_scaled, y, task="classification", model_params=best_params)
+model = train_model(selected_model, X_scaled, y, task="classification", model_params=best_params["hyperopt_space"])
 
 #"""
 # Run SHAP on the final trained model
