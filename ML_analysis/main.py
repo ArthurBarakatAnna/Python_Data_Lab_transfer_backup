@@ -6,6 +6,7 @@ import data_loader
 from ML_models import *
 from my_metrics import *
 from graphs import *
+from preprocessing import *
 import numpy as np
 import matplotlib.pyplot as plt
 import os
@@ -27,12 +28,16 @@ selected_dataset = "BIO03"  # Change this to switch datasets
 # Select model easily by changing this variable
 selected_model = "SVM"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
-n_components = 14  # Number of principal components
-random_seed = 42  # Reproducibility
-smote_k_neighbors = 4  # SMOTE setting
+seed = 42  # Reproducibility
 task = "classification" # define if you want a classification or regression
-# parameters of the run
-do_PCA = True
+preprocessing_param = {
+    "SMOTE": {"do_SMOTE" : True,
+              "smote_k_neighbors": 4},
+    "PCA" : {"do_PCA": True,
+             "nb_PC": 14},
+    "STAND": {"do_standardize": True},
+    "SEED" : seed
+}
 
 filename = config.DATA_PATH[selected_dataset]
 X, y , feature_names = data_loader.load_data_from_excel(filename)
@@ -51,7 +56,7 @@ models = {
         "params": {"threshold": 0.5}
     },
     "GMM": {
-            "params": {"n_components": 3,"covariance_type":"spherical", "max_iter": 100}
+            "params": {"nb_PC": 3,"covariance_type":"spherical", "max_iter": 100}
     },
     "NB": {
         "params": {"var_smoothing": 0.05,  "threshold": 0.5}
@@ -121,9 +126,6 @@ loo = LeaveOneOut()
 splits = list(loo.split(X))
 num_splits = len(splits)
 
-# Compute a SMOTE instance
-smote = SMOTE(sampling_strategy=1.0, random_state=random_seed, k_neighbors=smote_k_neighbors)
-
 print(f"Total Expected Folds: {num_splits}")
 print(f"Actual Generated Folds: {len(splits)}")
 
@@ -133,39 +135,20 @@ for train_index, test_index in splits:
     print(f"Processing fold {fold}/{num_splits}...")
 
     # Split data
-    X_train, X_test = X[train_index], X[test_index]
-    y_train, y_test = y[train_index], y[test_index]
+    X_train, X_valid = X[train_index], X[test_index]
+    y_train, y_valid = y[train_index], y[test_index]
 
-    # Apply SMOTE
-    X_train_resampled, y_train_resampled = smote.fit_resample(X_train, y_train)
-
-    # Standardize & PCA
-    scaler = StandardScaler()
-    X_train_scaled = scaler.fit_transform(X_train_resampled)
-    X_test_scaled = scaler.transform(X_test)
-    if do_PCA == True:
-        pca = PCA(n_components=n_components)
-        X_train_pca = pca.fit_transform(X_train_scaled)
-        X_test_pca = pca.transform(X_test_scaled)
-    else:
-        X_train_pca = X_train_scaled
-        X_test_pca = X_test_scaled
+    X_train, y_train, X_valid = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
 
     # Retrieve selected model function and parameters
     model_params = models[selected_model]["params"]
 
-    # Train and predict using the selected model
-    #model, y_train_pred, y_pred = model_train_func(X_train_pca, y_train_resampled, X_test_pca, model_params,do_threshold=False)
-
-    # Train and predict using the selected model
-    #model = train_model(selected_model, X_train_pca, y_train_resampled, task, model_params)
-    #y_train_pred, y_pred = predict_model(model, X_train_pca, X_test_pca, y_train_resampled, task, apply_threshold=True)
     threshold = model_params.get("threshold", 0.5)
-    model = train_model(selected_model, X_train_pca, y_train_resampled, task="classification", model_params=model_params, threshold=threshold)
+    model = train_model(selected_model, X_train, y_train, task="classification", model_params=model_params, threshold=threshold)
     # train model and do validation prediction
-    y_pred = make_prediction(model, X_test_pca, task="classification")
+    y_pred = make_prediction(model, X_valid, task="classification")
     # Store true and predicted labels
-    all_y_true.append(y_test[0])
+    all_y_true.append(y_valid[0])
     all_y_pred.append(y_pred[0])
 
 # some plots require proba instead of binary classification
@@ -194,10 +177,10 @@ elif selected_dataset == "BIO03":
 plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
                              save_path=f"results/confusion_matrix_{save_name}.png")
 # Plot the feature loadings on the PC
-plot_pca_feature_matrix(X, n_components=n_components, feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
+plot_pca_feature_matrix(X, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
                             save_path=f"results/PC_loadings_heatmap{save_name}.png")
-if do_PCA == True:
-    feature_names = [f"PC{i}" for i in range(1, n_components + 1)]
+if preprocessing_param["PCA"]["do_PCA"]:
+    feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
 plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,title=f"Prediction Distribution ({selected_model})",
@@ -208,18 +191,11 @@ plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model
                             save_path=f"results/roc_curve_{save_name}.png")
 
 # retrain the model on the whole dataset for SHAP
-# Standardize & PCA
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X)
+# use only standardise and PCA
+preprocessing_param["SMOTE"]["do_SMOTE"] = False
+X, y, _ = preprocess_data(X,y,preprocessing_param)
 
-if do_PCA == True:
-    pca = PCA(n_components=n_components)
-    X_scaled = pca.fit_transform(X_scaled)
-else:
-    X_scaled = X_scaled[:,0:n_components]
-
-# Determine model type for
-
+# Determine model type for SHAP
 if selected_model in ["XGBoost"]:
     model_type = "tree"
 elif selected_model in ["Logistic", "Ridge","LDA"]:
@@ -229,12 +205,12 @@ else:
 
 
 # Train and predict using the selected model
-model = train_model(selected_model, X_scaled, y, task="classification", model_params=model_params)
+model = train_model(selected_model, X, y, task="classification", model_params=model_params)
 
 #"""
 # Run SHAP on the final trained model
-feature_ranking = plot_shap_summary(model, X_scaled, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-feature_ranking = plot_shap_bar(model, X_scaled, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+feature_ranking = plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
+_ = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
 #plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
 
 # display the classification but on the two most important features according to SHAP

@@ -9,6 +9,7 @@ from sklearn.decomposition import PCA
 import seaborn as sns
 import pandas as pd
 from ML_tools import *
+import os
 
 def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pred, fold):
     """
@@ -118,6 +119,16 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
     ax.set_ylabel(feature_names[feat_to_plot[1]])
     plt.title(title)
     plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "Classification_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # ✅ Ensure directory exists before saving
+    # Modify the save path
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
     ax.set_title("Final Classification Results After CVLOO")
     plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
 
@@ -148,6 +159,16 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     plt.ylabel("True Positive Rate")
     plt.title(title)
     plt.legend(loc="lower right")
+
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "ROC_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # ✅ Ensure directory exists before saving
+    # Modify the save path
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
     plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents freezing in interactive environments
 
@@ -172,6 +193,14 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
 
     plt.figure(figsize=(10, 6))
     shap.summary_plot(shap_values, X_train,feature_names=feat_names, show=False)
+
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "SHAP_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
     if save_path:
         plt.savefig(save_path, bbox_inches="tight")
@@ -201,6 +230,14 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
     plt.figure(figsize=(10, 6))
     shap.summary_plot(shap_values, X_train,feature_names=feat_names, plot_type="bar", show=False)
 
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "SHAP_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
     if save_path:
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
@@ -223,48 +260,48 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
     plt.figure(figsize=(10, 6))
     shap.dependence_plot(feature_idx, shap_values.values, X_train, show=False)
 
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "SHAP_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
     if save_path:
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
 
-
-
-
-def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC loadings heatmap", save_path="results/PC_loadings_heatmap.png"):
-    """
-    Performs PCA on dataset X and plots a heatmap of PCA component loadings.
-
-    Parameters:
-    - X: NumPy ndarray, the dataset (shape: [n_samples, n_features])
-    - n_components: Number of principal components to retain (default: all features or min(n_samples, n_features))
-    - feature_names: List of feature names (default: generic names if None)
-    - title: Title of the heatmap
-    - save_path: Path to save the heatmap image
-    """
+def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC loadings heatmap",
+                            save_path="results/PC_loadings_heatmap.png"):
     # Perform PCA
     pca = PCA(n_components=n_components)
     pca_components = pca.fit(X).components_
 
     num_pcs, num_features = pca_components.shape
 
-    # Generate generic feature names if not provided
     if feature_names is None:
         feature_names = [f"Feature {i + 1}" for i in range(num_features)]
 
-    # Create DataFrame for easier visualization
     df_pca = pd.DataFrame(pca_components, index=[f"PC{i + 1}" for i in range(num_pcs)], columns=feature_names)
 
-    # Plot heatmap
     plt.figure(figsize=(12, 6))
     ax = sns.heatmap(df_pca, annot=True, cmap="coolwarm", center=0, fmt=".2f", linewidths=0.5, cbar=True)
     plt.title(title)
     plt.xlabel("Features")
     plt.ylabel("Principal Components")
 
-    # Adjust x-axis labels for readability
     ax.set_xticklabels(ax.get_xticklabels(), rotation=20, ha="right")
 
-    # Save the figure safely
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "PCA_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
+    # Save figure safely
     plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
