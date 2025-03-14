@@ -10,13 +10,12 @@ from ML_models import *
 from my_metrics import *
 from graphs import *
 from ML_tools import *
+from preprocessing import *
 import numpy as np
 import matplotlib.pyplot as plt
 import os
 from sklearn.model_selection import LeaveOneOut
-from sklearn.decomposition import PCA
-from sklearn.preprocessing import StandardScaler
-from imblearn.over_sampling import SMOTE
+
 from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score, confusion_matrix
 from functools import partial
 
@@ -41,6 +40,7 @@ preprocessing_param = {
     "PCA" : {"do_PCA": True,
              "nb_PC": 14},
     "STAND": {"do_standardize": True},
+    "SEED" : seed
 }
 
 # load data and it's path
@@ -160,20 +160,7 @@ for train_index, test_index in splits:
     X_train, X_valid = X[train_index], X[test_index]
     y_train, y_valid = y[train_index], y[test_index]
 
-    # Apply SMOTE
-    X_train, y_train = smote.fit_resample(X_train, y_train)
-
-    # Standardize & PCA
-    scaler = StandardScaler()
-    X_train = scaler.fit_transform(X_train)
-    X_valid = scaler.transform(X_valid)
-    if preprocessing_param["PCA"]["do_PCA"]:
-        pca = PCA(n_components=preprocessing_param["PCA"]["nb_PC"])
-        X_train = pca.fit_transform(X_train)
-        X_valid = pca.transform(X_valid)
-    else:
-        X_train = X_train
-        X_valid = X_valid
+    X_train, y_train, X_valid = preprocess_data(X_train,y_train,preprocessing_param,X_test=X_valid)
 
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params,
                         threshold=threshold)
@@ -223,16 +210,9 @@ plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model
 # %% DISPLAY AND COMPUTE SHAP PLOT
 ### DISPLAY SHAP plots
 # retrain the model on the whole dataset for SHAP
-# Standardize & PCA
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X)
-
-if preprocessing_param["PCA"]["do_PCA"] == True:
-    pca = PCA(n_components=preprocessing_param["PCA"]["nb_PC"])
-    X_scaled = pca.fit_transform(X_scaled)
-else:
-    X_scaled = X_scaled[:,0:preprocessing_param["PCA"]["nb_PC"]]
-
+# use only standardise and PCA
+preprocessing_param["SMOTE"]["do_SMOTE"] = False
+X, y, _ = preprocess_data(X,y,preprocessing_param)
 # Determine model type for
 
 if selected_model in ["XGBoost"]:
@@ -244,11 +224,11 @@ else:
 
 
 # Train and predict using the selected model
-model = train_model(selected_model, X_scaled, y, task="classification", model_params=best_params)
+model = train_model(selected_model, X, y, task="classification", model_params=best_params)
 
 # Run SHAP on the final trained model
-plot_shap_summary(model, X_scaled, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-feature_ranking = plot_shap_bar(model, X_scaled, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
+feature_ranking = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
 #plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
 
 
@@ -257,6 +237,5 @@ top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
 plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution ({selected_model})",
                              save_path=f"results/prediction_distribution_{save_name}.png")
-
 # Keep plots open for 20 seconds
 plt.pause(180)
