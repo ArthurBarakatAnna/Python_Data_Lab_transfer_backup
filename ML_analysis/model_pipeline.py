@@ -1,0 +1,149 @@
+"""
+model_pipeline.py
+
+Contains functions to select a type of cross-validation and run it. later might containt classic splits and nested-cv
+"""
+from sklearn.model_selection import LeaveOneOut, StratifiedKFold, KFold
+from functools import partial
+from hyperopt import fmin, tpe, Trials, space_eval
+import numpy as np
+from preprocessing import *
+from utility import *
+from ML_models import *
+
+def get_cv_splits(X, y, cv_param):
+    """
+    Generate cross-validation splits.
+
+    Args:
+        X (ndarray): Feature matrix.
+        y (ndarray): Target labels.
+        cv_param (dict): contains information of about type of cv, seed, nb_folds and if you should shuffle before splitting
+
+    Returns:
+        list: List of (train_idx, test_idx) splits.
+    """
+    if cv_param["cv_type"] == "LOO":
+        cv = LeaveOneOut()
+    elif cv_param["cv_type"] == "STRAT":
+        cv = StratifiedKFold(n_splits=cv_param["n_folds"],shuffle=cv_param["shuffle"], random_state=cv_param["seed"])
+    else:
+        cv = KFold(n_splits=cv_param["n_folds"],shuffle=cv_param["shuffle"], random_state=cv_param["seed"])
+
+    return list(cv.split(X, y))
+
+
+def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param):
+    """
+    Perform Cross-Validation with selected method.
+
+    Args:
+        X (ndarray): Feature matrix.
+        y (ndarray): Target labels.
+        selected_model (str): Model name.
+        best_params (dict): Optimized hyperparameters.
+        preprocessing_param (dict): Preprocessing parameters.
+        cv_param (dict) : contains information of about type of cv, seed, nb_folds and if you should shuffle before splitting
+
+    Returns:
+        list, list: True labels and predicted probabilities.
+    """
+    # Get CV splits
+    splits = get_cv_splits(X, y, cv_param)
+
+    # Define threshold
+    threshold = best_params.get("threshold", 0.5)
+
+    all_y_true = []
+    all_y_pred = []
+
+    # Perform CV loop
+    for fold, (train_idx, test_idx) in enumerate(splits, start=1):
+        print(f"Processing fold {fold}/{len(splits)}...")
+
+        # Split the dataset
+        X_train, X_valid = X[train_idx], X[test_idx]
+        y_train, y_valid = y[train_idx], y[test_idx]
+
+        # Preprocess data
+        X_train, y_train, X_valid = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
+
+        # Train model
+        model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params,
+                            threshold=threshold)
+
+        # Make predictions
+        y_pred = make_prediction(model, X_valid, task="classification")
+
+        # Store results
+        all_y_true.append(y_valid[0])
+        all_y_pred.append(y_pred[0])
+
+    # Convert predictions to binary based on threshold
+    y_pred_binary = [1 if pred >= threshold else 0 for pred in all_y_pred]
+
+    return all_y_true,all_y_pred, y_pred_binary
+
+
+
+def train_model(model_name, X_train, y_train, task="classification", model_params=None,threshold=None):
+    """
+    Trains a machine learning model and returns the trained model.
+
+    Args:
+        model_name (str): The name of the model (e.g., "SVM", "XGBoost").
+        X_train (ndarray): Training feature set.
+        y_train (array): Training labels.
+        task (str): Either "classification" or "regression".
+        hyperparams (dict): Optional hyperparameters for the model.
+
+    Returns:
+        model: Trained model.
+    """
+
+    # Get the model from our modular function
+    model = get_model(model_name, task=task, model_params=model_params)
+
+    # Train the model
+    model.fit(X_train, y_train)
+
+    y_train_pred = make_prediction(model, X_train, task=task)
+
+    # Print training accuracy if classification
+    if task == "classification" and y_train is not None and threshold is not None:
+        # Retrieve selected model function and parameters
+        threshold = model_params.get("threshold", 0.5)
+        print_acc_score(y_train,y_train_pred,threshold)
+
+
+    return model
+
+def make_prediction(model, X, task="classification"):
+    """
+    Helper function to make predictions for a given dataset.
+
+    Args:
+        model: Trained model.
+        X (ndarray): Input feature set.
+        task (str): Either "classification" or "regression".
+        apply_threshold (bool): Whether to apply a threshold for binary classification.
+        threshold (float): Threshold for classification.
+
+    Returns:
+        y_pred: Predictions for the given dataset.
+    """
+
+    if task == "classification":
+        if hasattr(model, "predict_proba"):  # If model supports probability predictions
+            y_proba = model.predict_proba(X)
+
+            # Handle cases where `predict_proba` returns 1D instead of 2D
+            y_pred = y_proba if len(y_proba.shape) == 1 else y_proba[:, 1]
+
+        else:  # Model does not support `predict_proba`, use `predict`
+            y_pred = model.predict(X)
+
+    else:  # Regression case
+        y_pred = model.predict(X)
+
+    return y_pred

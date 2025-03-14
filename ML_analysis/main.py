@@ -38,6 +38,10 @@ preprocessing_param = {
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
+cv_param = {"cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
+            "n_folds" : 4,
+            "shuffle":False,
+            "seed":seed}
 
 filename = config.DATA_PATH[selected_dataset]
 X, y , feature_names = data_loader.load_data_from_excel(filename)
@@ -210,7 +214,7 @@ model = train_model(selected_model, X, y, task="classification", model_params=mo
 #"""
 # Run SHAP on the final trained model
 feature_ranking = plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-#_ = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+_ = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
 plot_shap_decision_for_binary(model, X, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png")
 
 
@@ -224,3 +228,6 @@ plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feat
 
 # Keep plots open for 20 seconds
 plt.pause(180)
+
+
+

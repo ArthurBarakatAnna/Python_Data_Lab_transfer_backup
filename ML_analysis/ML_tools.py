@@ -9,6 +9,7 @@ from sklearn.metrics import accuracy_score
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from ML_models import *
+from model_pipeline import *
 from hyperopt import  STATUS_OK
 
 def get_shap_explainer(model, X_train, model_type="tree"):
