@@ -1,22 +1,24 @@
+# %% IMPORT DEPENDENCIES
 import warnings
 warnings.filterwarnings("ignore")  # Ignore all warnings
 
 import config
 import data_loader
-from ML_models import *
 from my_metrics import *
 from graphs import *
 from preprocessing import *
-
 import matplotlib.pyplot as plt
 import os
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import  confusion_matrix
 import time
 
-
-# Prevent Joblib multiprocessing issues
-os.environ["JOBLIB_MULTIPROCESSING"] = "0"
-os.environ["LOKY_MAX_CPU_COUNT"] = "1"
+# %% SETUP PARAMETERS AND DATA
+# Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
+# note that hyperopt isn't multiprocessing so far
+#os.environ["LOKY_MAX_CPU_COUNT"] = "32"  # Limits Joblib
+os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
+#os.environ["MKL_NUM_THREADS"] = "32"  # Limits MKL (Scikit-learn)
+#os.environ["OPENBLAS_NUM_THREADS"] = "32"  # Limits OpenBLAS (numpy)
 
 # Define the elements to extract from dict, these are the main parameters of the run
 # Load dataset
@@ -34,10 +36,20 @@ preprocessing_param = {
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
+
+# Determine model type for SHAP
 cv_param = {"cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
             "n_folds" : 4,
             "shuffle":False,
             "seed":seed}
+
+# Determine model type for SHAP
+if selected_model in ["XGBoost"]:
+    model_type = "tree"
+elif selected_model in ["Logistic", "Ridge","LDA"]:
+    model_type = "linear"
+else:
+    model_type = "kernel"  # Generic fallback
 
 filename = config.DATA_PATH[selected_dataset]
 X, y , feature_names = data_loader.load_data_from_excel(filename)
@@ -115,12 +127,14 @@ models = {
         "params": {"strategy": "most_frequent"}
     }
 }
-
 # %% MODEL TRAINING WITH CV
-all_y_true,all_y_pred, y_test_pred_binary = perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
+# Retrieve selected model function and parameters
+model_params = models[selected_model]["params"]
+all_y_true,all_y_pred, y_test_pred_binary = perform_cv(X, y, selected_model, model_params, preprocessing_param, cv_param)
 
-
-
+# %% PLOT MODEL CV RESULT
+# some plots require proba instead of binary classification
+threshold = models[selected_model]["params"].get("threshold", 0.5)
 
 # Compute final confusion matrix using all predictions
 final_conf_matrix = confusion_matrix(all_y_true, y_test_pred_binary, labels=[0, 1])
@@ -128,8 +142,6 @@ final_conf_matrix = confusion_matrix(all_y_true, y_test_pred_binary, labels=[0, 
 # Compute final performance metrics
 metrics = compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold)
 
-
-# prepare name from dict
 # Prepare name from dict : Convert parameters dictionary into a string-friendly format
 params_str = "_".join(f"{key}_{value}" for key, value in model_params.items())
 save_name =f" {selected_dataset}_{selected_model}_hyperparam_{params_str}"
@@ -157,18 +169,12 @@ plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feat
 plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
                             save_path=f"results/roc_curve_{save_name}.png")
 
+# %% DISPLAY AND COMPUTE SHAP PLOTS
 # retrain the model on the whole dataset for SHAP
 # use only standardise and PCA
 preprocessing_param["SMOTE"]["do_SMOTE"] = False
 X, y, _ = preprocess_data(X,y,preprocessing_param)
 
-# Determine model type for SHAP
-if selected_model in ["XGBoost"]:
-    model_type = "tree"
-elif selected_model in ["Logistic", "Ridge","LDA"]:
-    model_type = "linear"
-else:
-    model_type = "kernel"  # Generic fallback
 
 
 # Train and predict using the selected model
@@ -191,6 +197,3 @@ plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feat
 
 # Keep plots open for 20 seconds
 plt.pause(180)
-
-
-
