@@ -210,7 +210,10 @@ model = train_model(selected_model, X, y, task="classification", model_params=mo
 #"""
 # Run SHAP on the final trained model
 feature_ranking = plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-_ = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+#_ = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+plot_shap_decision_for_binary(model, X, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png")
+
+
 #plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
 
 # display the classification but on the two most important features according to SHAP

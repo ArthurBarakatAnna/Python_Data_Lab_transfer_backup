@@ -282,6 +282,54 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
+import shap
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+
+import os
+import shap
+import matplotlib.pyplot as plt
+
+import os
+import shap
+import matplotlib.pyplot as plt
+
+
+def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, save_path=None):
+    """
+    Generate SHAP decision plot for binary classification.
+
+    Args:
+        model: Trained model.
+        X: Input data.
+        model_type: 'tree', 'linear', or 'kernel'.
+        feat_names: List of feature names.
+        save_path: Path to save the plot.
+    """
+    # Get SHAP values
+    explainer, shap_values = get_shap_explainer(model, X, model_type)
+
+    # For binary classification, expected_value is a single float
+    expected_value = explainer.expected_value
+
+    plt.figure(figsize=(12, 6))
+    shap.decision_plot(expected_value, shap_values.values, feature_names=feat_names, link="logit")
+
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "PCA_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
+    plt.savefig(save_path, bbox_inches="tight")
+
+    plt.show(block=False)
+
+
+
 
 def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC loadings heatmap",
                             save_path="results/PC_loadings_heatmap.png"):
