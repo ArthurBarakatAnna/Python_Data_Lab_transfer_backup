@@ -30,6 +30,8 @@ selected_model = "SVM"
 seed = 42  # Reproducibility
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
+mlflow_active = True  # Set to False to disable MLflow logging
+
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4},

@@ -20,6 +20,9 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 #os.environ["MKL_NUM_THREADS"] = "32"  # Limits MKL (Scikit-learn)
 #os.environ["OPENBLAS_NUM_THREADS"] = "32"  # Limits OpenBLAS (numpy)
 
+# Define whether to use MLflow
+USE_MLFLOW = True  # Set to False to disable tracking
+
 # Define the elements to extract from dict, these are the main parameters of the run
 # Load dataset
 selected_dataset = "BIO03"  # Change this to switch datasets
@@ -51,6 +54,14 @@ elif selected_model in ["Logistic", "Ridge","LDA"]:
 else:
     model_type = "kernel"  # Generic fallback
 
+# create a label name for plot saving
+if selected_dataset == "BIO02":
+    label_name = ["Immature", "Mature"]
+elif selected_dataset == "BIO03":
+    label_name = ["Arrested", "Developped"]
+
+
+# load the data
 filename = config.DATA_PATH[selected_dataset]
 X, y , feature_names = data_loader.load_data_from_excel(filename)
 print(f"Starting fold processing at {time.time()}")
@@ -145,12 +156,6 @@ metrics = compute_and_print_classification_metrics(all_y_true, all_y_pred,thresh
 # Prepare name from dict : Convert parameters dictionary into a string-friendly format
 params_str = "_".join(f"{key}_{value}" for key, value in model_params.items())
 save_name =f" {selected_dataset}_{selected_model}_hyperparam_{params_str}"
-
-if selected_dataset == "BIO02":
-    label_name = ["Immature", "Mature"]
-elif selected_dataset == "BIO03":
-    label_name = ["Arrested", "Developped"]
-
 
 # Display and save Final Confusion Matrix
 plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",

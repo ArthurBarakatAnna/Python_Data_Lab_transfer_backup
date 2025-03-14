@@ -5,7 +5,7 @@ Contains functions to compute performance metrics for models.
 """
 from sklearn.metrics import  confusion_matrix
 from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score
-
+import mlflow
 
 def compute_fnr_npv(y_true, y_pred):
     """
@@ -67,6 +67,17 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold):
     print("\nFinal Model Performance with Leave-One-Out CV:")
     for metric, value in metrics_dict.items():
         print(f"{metric}: {value:.4f}")
+
+    """
+    # Log metrics to MLflow
+    global mlflow_active
+    if mlflow_active:
+        try:
+            for metric, value in metrics_dict.items():
+                mlflow.log_metric(metric, value)
+        except Exception as e:
+            print(f"MLflow logging failed: {e}")
+    """
 
     return metrics_dict
 
