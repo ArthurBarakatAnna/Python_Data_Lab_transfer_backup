@@ -27,7 +27,7 @@ USE_MLFLOW = True  # Set to False to disable tracking
 # Load dataset
 selected_dataset = "BIO03"  # Change this to switch datasets
 # Select model easily by changing this variable
-selected_model = "SVM"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
+selected_model = "Dummy"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
 seed = 42  # Reproducibility
 task = "classification" # define if you want a classification or regression
