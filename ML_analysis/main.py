@@ -7,14 +7,10 @@ from ML_models import *
 from my_metrics import *
 from graphs import *
 from preprocessing import *
-import numpy as np
+
 import matplotlib.pyplot as plt
 import os
-from sklearn.model_selection import LeaveOneOut
-from sklearn.decomposition import PCA
-from sklearn.preprocessing import StandardScaler
-from imblearn.over_sampling import SMOTE
-from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score, confusion_matrix
+from sklearn.metrics import confusion_matrix
 import time
 
 
@@ -120,44 +116,11 @@ models = {
     }
 }
 
-# Initialize storage for predictions and true labels
-all_y_true = []
-all_y_pred = []
+# %% MODEL TRAINING WITH CV
+all_y_true,all_y_pred, y_test_pred_binary = perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
 
 
-# Leave-One-Out Cross-Validation (LOO-CV)
-loo = LeaveOneOut()
-splits = list(loo.split(X))
-num_splits = len(splits)
 
-print(f"Total Expected Folds: {num_splits}")
-print(f"Actual Generated Folds: {len(splits)}")
-
-fold = 0
-for train_index, test_index in splits:
-    fold += 1
-    print(f"Processing fold {fold}/{num_splits}...")
-
-    # Split data
-    X_train, X_valid = X[train_index], X[test_index]
-    y_train, y_valid = y[train_index], y[test_index]
-
-    X_train, y_train, X_valid = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
-
-    # Retrieve selected model function and parameters
-    model_params = models[selected_model]["params"]
-
-    threshold = model_params.get("threshold", 0.5)
-    model = train_model(selected_model, X_train, y_train, task="classification", model_params=model_params, threshold=threshold)
-    # train model and do validation prediction
-    y_pred = make_prediction(model, X_valid, task="classification")
-    # Store true and predicted labels
-    all_y_true.append(y_valid[0])
-    all_y_pred.append(y_pred[0])
-
-# some plots require proba instead of binary classification
-threshold = models[selected_model]["params"].get("threshold", 0.5)
-y_test_pred_binary = [1 if pred >= threshold else 0 for pred in all_y_pred]
 
 # Compute final confusion matrix using all predictions
 final_conf_matrix = confusion_matrix(all_y_true, y_test_pred_binary, labels=[0, 1])

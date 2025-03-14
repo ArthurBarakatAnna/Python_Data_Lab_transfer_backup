@@ -4,9 +4,6 @@ model_pipeline.py
 Contains functions to select a type of cross-validation and run it. later might containt classic splits and nested-cv
 """
 from sklearn.model_selection import LeaveOneOut, StratifiedKFold, KFold
-from functools import partial
-from hyperopt import fmin, tpe, Trials, space_eval
-import numpy as np
 from preprocessing import *
 from utility import *
 from ML_models import *

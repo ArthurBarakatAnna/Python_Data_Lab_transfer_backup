@@ -3,20 +3,16 @@ import warnings
 
 warnings.filterwarnings("ignore")
 
-from hyperopt import fmin, tpe, hp, Trials, STATUS_OK, space_eval
+from hyperopt import fmin, tpe, hp, Trials, space_eval
 import config
 import data_loader
-
 from my_metrics import *
 from graphs import *
 from ML_tools import *
-from preprocessing import *
-import numpy as np
+from model_pipeline import *
 import matplotlib.pyplot as plt
 import os
-from sklearn.model_selection import LeaveOneOut
-from model_pipeline import *
-from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score, confusion_matrix
+from sklearn.metrics import  confusion_matrix
 from functools import partial
 
 # Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
@@ -42,10 +38,20 @@ preprocessing_param = {
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
+# Determine model type for SHAP
 cv_param = {"cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
             "n_folds" : 4,
             "shuffle":False,
             "seed":seed}
+
+if selected_model in ["XGBoost"]:
+    SHAP_model_type = "tree"
+elif selected_model in ["Logistic", "Ridge","LDA"]:
+    SHAP_model_type = "linear"
+else:
+    SHAP_model_type = "kernel"  # Generic fallback
+
+
 # load data and it's path
 filename = config.DATA_PATH[selected_dataset]
 X, y , feature_names = data_loader.load_data_from_excel(filename)
@@ -173,30 +179,21 @@ plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feat
 plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
                             save_path=f"results/roc_curve_{save_name}.png")
 
-# %% DISPLAY AND COMPUTE SHAP PLOT
+# %% DISPLAY AND COMPUTE SHAP PLOTS
 ### DISPLAY SHAP plots
 # retrain the model on the whole dataset for SHAP
 # use only standardise and PCA
 preprocessing_param["SMOTE"]["do_SMOTE"] = False
 X, y, _ = preprocess_data(X,y,preprocessing_param)
-# Determine model type for
-
-if selected_model in ["XGBoost"]:
-    model_type = "tree"
-elif selected_model in ["Logistic", "Ridge","LDA"]:
-    model_type = "linear"
-else:
-    model_type = "kernel"  # Generic fallback
-
 
 # Train and predict using the selected model
 model = train_model(selected_model, X, y, task="classification", model_params=best_params)
 
 # Run SHAP on the final trained model
-plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-feature_ranking = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
-#plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
-plot_shap_decision_for_binary(model, X, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png")
+plot_shap_summary(model, X, feat_names =feature_names,model_type=SHAP_model_type, save_path=f"results/shap_summary_{save_name}.png")
+feature_ranking = plot_shap_bar(model, X, feat_names =feature_names, model_type=SHAP_model_type, save_path=f"results/shap_bar_{save_name}.png")
+#plot_shap_dependence(model, X, feature_idx=0, model_type=SHAP_model_type, save_path=f"results/shap_dependence_{save_name}.png")
+plot_shap_decision_for_binary(model, X, model_type=SHAP_model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png")
 
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]

@@ -3,13 +3,8 @@ ML_tools.py
 
 Contains functions using libraries like SHAP, hyperopt to help automatise ML and interpret it
 """
-from imblearn.over_sampling import SMOTE
-import shap
-from sklearn.metrics import accuracy_score
-from sklearn.preprocessing import StandardScaler
-from sklearn.decomposition import PCA
-from ML_models import *
 from model_pipeline import *
+import shap
 from hyperopt import  STATUS_OK
 
 def get_shap_explainer(model, X_train, model_type="tree"):

@@ -1,15 +1,12 @@
 
-from utility import *
-
-
 from sklearn.metrics import roc_curve,roc_auc_score
-import matplotlib.pyplot as plt
-from sklearn.preprocessing import StandardScaler
-from sklearn.decomposition import PCA
 import seaborn as sns
 import pandas as pd
 from ML_tools import *
+import numpy as np
 import os
+import shap
+import matplotlib.pyplot as plt
 
 def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pred, fold):
     """
@@ -282,20 +279,6 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
-import shap
-import os
-import numpy as np
-import matplotlib.pyplot as plt
-
-import os
-import shap
-import matplotlib.pyplot as plt
-
-import os
-import shap
-import matplotlib.pyplot as plt
-
-
 def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, save_path=None):
     """
     Generate SHAP decision plot for binary classification.
@@ -318,7 +301,7 @@ def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, 
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
-    sub_dir = "PCA_plots"  # New subdirectory
+    sub_dir = "SHAP_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
     file_name = os.path.basename(save_path)  # Extract filename
