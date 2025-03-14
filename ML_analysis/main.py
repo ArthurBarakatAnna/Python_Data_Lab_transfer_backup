@@ -217,7 +217,7 @@ _ = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, sa
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
 plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution ({selected_model})",
-                             save_path=f"results/prediction_distribution_{save_name}.png")
+                             save_path=f"results/prediction_distribution_top_features_{save_name}.png")
 
 # Keep plots open for 20 seconds
 plt.pause(180)

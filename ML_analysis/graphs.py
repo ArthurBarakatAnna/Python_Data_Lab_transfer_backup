@@ -67,6 +67,16 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.xlabel("Predicted Class")
     plt.ylabel("True Class")
     plt.title(title)
+
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "Classification_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # ✅ Ensure directory exists before saving
+    # Modify the save path
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
     plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
@@ -118,7 +128,6 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
     ax.set_xlabel(feature_names[feat_to_plot[0]])
     ax.set_ylabel(feature_names[feat_to_plot[1]])
     plt.title(title)
-    plt.savefig(save_path, bbox_inches="tight")  # Save the figure
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
@@ -132,6 +141,7 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
     ax.set_title("Final Classification Results After CVLOO")
     plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
 
+    plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     plt.show(block=False)
 
 
