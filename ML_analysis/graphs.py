@@ -8,6 +8,7 @@ import os
 import shap
 import matplotlib.pyplot as plt
 
+#WARNING FUNCTION DEPRECATED
 def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pred, fold, save_plot = False):
     """
     Plots the first two features (or PCA components) of the train and test sets.
@@ -74,7 +75,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
     if save_plot:
-        plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
 
@@ -138,7 +139,7 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
     ax.set_title("Final Classification Results After CVLOO")
     plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
     if save_plot:
-        plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")  # Save the figure
     plt.show(block=False)
 
 
@@ -176,7 +177,7 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
     if save_plot:
-        plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents freezing in interactive environments
 
 def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_path=None, save_plot = False):
@@ -210,7 +211,7 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
     if save_plot:
-        plt.savefig(save_path, bbox_inches="tight")
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
     return feature_ranking
@@ -246,7 +247,7 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
     if save_plot:
-        plt.savefig(save_path, bbox_inches="tight")
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
     return feature_ranking
@@ -276,7 +277,7 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
     if save_plot:
-        plt.savefig(save_path, bbox_inches="tight")
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
 def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, save_path=None, save_plot = False):
@@ -297,7 +298,8 @@ def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, 
     expected_value = explainer.expected_value
 
     plt.figure(figsize=(12, 6))
-    shap.decision_plot(expected_value, shap_values.values, feature_names=feat_names, link="logit")
+    # it seems shap decision_plot is stuck somewhere, preventing other plots from running
+    shap.decision_plot(expected_value, shap_values.values, feature_names=feat_names)#, link="logit")
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
@@ -308,8 +310,7 @@ def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, 
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
     if save_plot:
-        plt.savefig(save_path, bbox_inches="tight")
-
+        plt.savefig(save_path,dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
 
@@ -346,5 +347,5 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
 
     # Save figure safely
     if save_plot:
-        plt.savefig(save_path, bbox_inches="tight")
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)

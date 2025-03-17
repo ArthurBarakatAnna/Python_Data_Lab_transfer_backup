@@ -195,17 +195,16 @@ model = train_model(selected_model, X, y, task="classification", model_params=mo
 #"""
 # Run SHAP on the final trained model
 feature_ranking = plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-feature_ranking = plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
 _= plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
 #plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
+# warning, this plot prevents others to open for an unkown reason, so make it the last one
+plot_shap_decision_for_binary(model, X, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
 
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
 plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_{save_name}.png",save_plot=save_plot)
-# warning, this plot prevents others to open for an unkown reason, so make it the last one
-plot_shap_decision_for_binary(model, X, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
 
 
 # Keep plots open for 20 seconds
