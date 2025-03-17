@@ -8,7 +8,7 @@ import os
 import shap
 import matplotlib.pyplot as plt
 
-def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pred, fold):
+def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pred, fold, save_plot = False):
     """
     Plots the first two features (or PCA components) of the train and test sets.
     - Different colors represent classes (0 and 1).
@@ -49,7 +49,7 @@ def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pre
 
 
 
-def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Confusion Matrix",save_path="results/confusion_matrix.png"):
+def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Confusion Matrix",save_path="results/confusion_matrix.png", save_plot = False):
     """
     Plots a confusion matrix using seaborn.
 
@@ -73,13 +73,13 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     # Modify the save path
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
-
-    plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+    if save_plot:
+        plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
 
 def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0,1], title="CVLOO Prediction Distribution",
-                                save_path="results/prediction_distribution.png"):
+                                save_path="results/prediction_distribution.png", save_plot = False):
     """
     Plots the first two features of X, showing the classification results.
     - Class 0 is plotted as a **triangle (`^`)** (smaller size).
@@ -137,14 +137,14 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
 
     ax.set_title("Final Classification Results After CVLOO")
     plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
-
-    plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+    if save_plot:
+        plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     plt.show(block=False)
 
 
 
 
-def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_path="results/roc_curve.png"):
+def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_path="results/roc_curve.png", save_plot = False):
     """
     Plots a single ROC curve using the  accumulated predictions from LOO-CV.
 
@@ -175,11 +175,11 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     # Modify the save path
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
-
-    plt.savefig(save_path, bbox_inches="tight")  # Save the figure
+    if save_plot:
+        plt.savefig(save_path, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents freezing in interactive environments
 
-def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_path=None):
+def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_path=None, save_plot = False):
     """
     Generate SHAP summary plot.
 
@@ -209,13 +209,13 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
-    if save_path:
+    if save_plot:
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
     return feature_ranking
 
-def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=None):
+def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=None, save_plot = False):
     """
     Generate SHAP bar chart for feature importance ranking.
 
@@ -245,13 +245,13 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
-    if save_path:
+    if save_plot:
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
     return feature_ranking
 
-def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_path=None):
+def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_path=None, save_plot = False):
     """
     Generate SHAP dependence plot for a selected feature.
 
@@ -275,11 +275,11 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
-    if save_path:
+    if save_plot:
         plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)
 
-def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, save_path=None):
+def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, save_path=None, save_plot = False):
     """
     Generate SHAP decision plot for binary classification.
 
@@ -307,7 +307,8 @@ def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, 
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
-    plt.savefig(save_path, bbox_inches="tight")
+    if save_plot:
+        plt.savefig(save_path, bbox_inches="tight")
 
     plt.show(block=False)
 
@@ -315,7 +316,7 @@ def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, 
 
 
 def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC loadings heatmap",
-                            save_path="results/PC_loadings_heatmap.png"):
+                            save_path="results/PC_loadings_heatmap.png", save_plot = False):
     # Perform PCA
     pca = PCA(n_components=n_components)
     pca_components = pca.fit(X).components_
@@ -344,5 +345,6 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
     # Save figure safely
-    plt.savefig(save_path, bbox_inches="tight")
+    if save_plot:
+        plt.savefig(save_path, bbox_inches="tight")
     plt.show(block=False)

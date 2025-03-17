@@ -27,9 +27,10 @@ USE_MLFLOW = True  # Set to False to disable tracking
 # Load dataset
 selected_dataset = "BIO03"  # Change this to switch datasets
 # Select model easily by changing this variable
-selected_model = "Dummy"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
+selected_model = "SVM"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
 seed = 42  # Reproducibility
+save_plot = False
 task = "classification" # define if you want a classification or regression
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
@@ -58,7 +59,7 @@ else:
 if selected_dataset == "BIO02":
     label_name = ["Immature", "Mature"]
 elif selected_dataset == "BIO03":
-    label_name = ["Arrested", "Developped"]
+    label_name = ["Arrested", "Developed"]
 
 
 # load the data
@@ -84,15 +85,21 @@ models = {
     "NB": {
         "params": {"var_smoothing": 0.05,  "threshold": 0.5}
     },
-    #"SVM": { # for bio 3 without hyperopt
-    #    "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
-    #},
-    "SVM": { # for bio 03 best result with hyperopt
-        "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
+    "SVM": { # for bio 3 without hyperopt
+        "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
     },
-   #"SVM": { #best result BIO02 without hyperopt
-    #    "params": {"C": 1, "kernel": "rbf", "gamma": "scale", "threshold": 0.5}
-   # },
+    #"SVM": { # for bio 03 best result with hyperopt
+    #    "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
+    #},
+    #"SVM": {  # for bio 03 dummy results
+    #    "params": {"C": 1, "linear": "rbf", "gamma": "scale", "threshold": 0.5}
+    #},
+    #"SVM": { #best result BIO02 without hyperopt
+    #    "params": {"C": 5, "kernel": "rbf", "gamma": "auto", "threshold": 0.5}
+    #},
+     #"SVM": { #best result BIO02 with hyperopt
+     #   "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
+     #},
     "Ridge": {
         "params": {"alpha": 1, "threshold": 0.5}
     },
@@ -159,20 +166,20 @@ save_name =f" {selected_dataset}_{selected_model}_hyperparam_{params_str}"
 
 # Display and save Final Confusion Matrix
 plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
-                             save_path=f"results/confusion_matrix_{save_name}.png")
+                             save_path=f"results/confusion_matrix_{save_name}.png",save_plot=save_plot)
 # Plot the feature loadings on the PC
 plot_pca_feature_matrix(X, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
-                            save_path=f"results/PC_loadings_heatmap{save_name}.png")
+                            save_path=f"results/PC_loadings_heatmap{save_name}.png",save_plot=save_plot)
 if preprocessing_param["PCA"]["do_PCA"]:
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
 plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,title=f"Prediction Distribution ({selected_model})",
-                             save_path=f"results/prediction_distribution_{save_name}.png")
+                             save_path=f"results/prediction_distribution_{save_name}.png",save_plot=save_plot)
 
 # Plot and save Final ROC Curve
 plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
-                            save_path=f"results/roc_curve_{save_name}.png")
+                            save_path=f"results/roc_curve_{save_name}.png",save_plot=save_plot)
 
 # %% DISPLAY AND COMPUTE SHAP PLOTS
 # retrain the model on the whole dataset for SHAP
@@ -187,18 +194,19 @@ model = train_model(selected_model, X, y, task="classification", model_params=mo
 
 #"""
 # Run SHAP on the final trained model
-feature_ranking = plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png")
-_ = plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
-plot_shap_decision_for_binary(model, X, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png")
-
-
-#plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png")
+feature_ranking = plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
+feature_ranking = plot_shap_summary(model, X, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
+_= plot_shap_bar(model, X, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
+#plot_shap_dependence(model, X, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
 
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
 plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution ({selected_model})",
-                             save_path=f"results/prediction_distribution_top_features_{save_name}.png")
+                             save_path=f"results/prediction_distribution_top_features_{save_name}.png",save_plot=save_plot)
+# warning, this plot prevents others to open for an unkown reason, so make it the last one
+plot_shap_decision_for_binary(model, X, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
+
 
 # Keep plots open for 20 seconds
 plt.pause(180)
