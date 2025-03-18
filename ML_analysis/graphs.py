@@ -79,7 +79,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
 
-def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0,1], title="CVLOO Prediction Distribution",
+def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0,1],nb_PC = 8, title="CVLOO Prediction Distribution",
                                 save_path="results/prediction_distribution.png", save_plot = False):
     """
     Plots the first two features of X, showing the classification results.
@@ -96,7 +96,7 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
     # Standardize & PCA
     scaler = StandardScaler()
     X = scaler.fit_transform(X)
-    pca = PCA(n_components=8)
+    pca = PCA(n_components=nb_PC)
     X = pca.fit_transform(X)
 
     fig, ax = plt.subplots(figsize=(6, 5))

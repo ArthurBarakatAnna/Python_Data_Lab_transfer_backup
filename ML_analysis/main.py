@@ -25,7 +25,7 @@ USE_MLFLOW = True  # Set to False to disable tracking
 
 # Define the elements to extract from dict, these are the main parameters of the run
 # Load dataset
-selected_dataset = "BIO02"  # Change this to switch datasets
+selected_dataset = "BIO03"  # Change this to switch datasets
 # Select model easily by changing this variable
 selected_model = "SVM"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
@@ -44,7 +44,7 @@ preprocessing_param = {
 
 # split and cv parameters
 split_cv_param = {
-    "split_type" : "stratified", # can be None for no split, stratified, classic, or custom_imbalanced
+    #"split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.2,
     "cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
@@ -83,18 +83,18 @@ models = {
     "NB": {
         "params": {"var_smoothing": 0.05,  "threshold": 0.5}
     },
-    #"SVM": { # for bio 3 without hyperopt
-    #    "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
-    #},
+    "SVM": { # for bio 3 without hyperopt
+        "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
+    },
     #"SVM": { # for bio 03 best result with hyperopt
     #    "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
     #},
     #"SVM": {  # for bio 03 dummy results
     #    "params": {"C": 1, "linear": "rbf", "gamma": "scale", "threshold": 0.5}
     #},
-    "SVM": { #best result BIO02 without hyperopt
-        "params": {"C": 5, "kernel": "rbf", "gamma": "auto", "threshold": 0.5}
-    },
+    #"SVM": { #best result BIO02 without hyperopt
+    #    "params": {"C": 5, "kernel": "rbf", "gamma": "auto", "threshold": 0.5}
+    #},
      #"SVM": { #best result BIO02 with hyperopt
      #   "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
      #},
@@ -157,7 +157,7 @@ if split_cv_param.get("split_type") is not None:
     y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, model_params, preprocessing_param, split_cv_param)
 else:
     y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_original, y_original, selected_model, model_params, preprocessing_param, split_cv_param)
-    X_train_val = X_original, y_train_val = y_original
+    X_train_val = X_original; y_train_val = y_original
 # %% PLOT MODEL CV RESULT
 # some plots require proba instead of binary classification
 threshold = models[selected_model]["params"].get("threshold", 0.5)
@@ -182,7 +182,7 @@ if preprocessing_param["PCA"]["do_PCA"]:
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
-plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,feature_names=feature_names,title=f"Prediction Distribution Train Set ({selected_model})",
+plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,feature_names=feature_names,title=f"Prediction Distribution Train Validation Set ({selected_model})",
                              save_path=f"results/prediction_distribution_train_set_{save_name}.png",save_plot=save_plot)
 
 # Plot and save Final ROC Curve
@@ -216,8 +216,8 @@ _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_typ
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
-plot_classification_results(X_train, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_top_features_train_set_{save_name}.png",save_plot=save_plot)
+plot_classification_results(X_train, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
+                             save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot)
 
 
 # %% COMPUTE FINAL TEST RESULTS

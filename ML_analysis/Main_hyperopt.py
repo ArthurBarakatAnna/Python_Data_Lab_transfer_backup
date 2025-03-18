@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 import os
 from sklearn.metrics import  confusion_matrix
 from functools import partial
+import time
 
 # Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
 # note that hyperopt isn't multiprocessing so far
@@ -24,7 +25,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO02"
+selected_dataset = "ML_test"
 selected_model = "SVM"
 # Set parameters
 seed = 42  # Reproducibility
@@ -34,34 +35,36 @@ task = "classification" # define if you want a classification or regression
 mlflow_active = True  # Set to False to disable MLflow logging
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : True,
+    "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4},
-    "PCA" : {"do_PCA": True,
-             "nb_PC": 14},
+    "PCA" : {"do_PCA": False,
+             "nb_PC": 7},
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
 
 # split and cv parameters
 split_cv_param = {
-    "split_type" : "stratified", # can be None for no split, stratified, classic, or custom_imbalanced
+    #"split_type" : "stratified", # can be None for no split, stratified, classic, or custom_imbalanced
     "test_size": 0.2,
     "cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
     "shuffle":False,
     "seed":seed}
 
+# Determine model type for SHAP
 if selected_model in ["XGBoost"]:
-    SHAP_model_type = "tree"
+    model_type = "tree"
 elif selected_model in ["Logistic", "Ridge","LDA"]:
-    SHAP_model_type = "linear"
+    model_type = "linear"
 else:
-    SHAP_model_type = "kernel"  # Generic fallback
+    model_type = "kernel"  # Generic fallback
 
-
-# load data and it's path
-filename = config.DATA_PATH[selected_dataset]
-X, y , feature_names = data_loader.load_data_from_excel(filename)
+label_name=[]
+if selected_dataset == "BIO02":
+    label_name = ["Immature", "Mature"]
+elif selected_dataset == "BIO03":
+    label_name = ["Arrested", "Developped"]
 
 # Define available models, training functions, and hyperparameter spaces
 models = {
@@ -133,15 +136,27 @@ models = {
     }
 }
 
+# load the data
+filename = config.DATA_PATH[selected_dataset]
+X_original, y_original , feature_names = data_loader.load_ML_test_data_from_excel(filename)
+#X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
+print(f"Starting fold processing at {time.time()}")
+X_original = X_original[:, 1:]
 # %% DESIGN CV
+if split_cv_param.get("split_type") is not None:
+    X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
+else:
+    X_train_val = X_original; y_train_val = y_original
+
+
 # Leave-One-Out Cross-Validation (LOO-CV)
-total_folds = len(X)
+total_folds = len(X_train_val)
 loo = LeaveOneOut()
-splits = list(loo.split(X))
+splits = list(loo.split(X_train_val))
 
 # %% RUN HYPEROPT
 trials = Trials()
-best_params = fmin(fn=partial(hyperopt_train, X=X, y=y,splits=splits,seed=seed,task=task,selected_model=selected_model,
+best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,seed=seed,task=task,selected_model=selected_model,
                               preprocessing_param=preprocessing_param), space=models[selected_model]["hyperopt_space"],
                               algo=tpe.suggest, max_evals=max_evals,trials=trials,rstate=np.random.default_rng(seed))
 # Extract best kernel as best_params has indexes for hp.choice lists
@@ -149,67 +164,78 @@ best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
 
 # %% MODEL TRAINING WITH CV
-all_y_true,all_y_pred, y_test_pred_binary = perform_cv(X, y, selected_model, best_params, preprocessing_param, split_cv_param)
+y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param)
+
 
 # %% PLOT MODEL CV RESULT
 threshold = best_params.get("threshold", 0.5)
 # Compute final confusion matrix using all predictions
-final_conf_matrix = confusion_matrix(all_y_true, y_test_pred_binary, labels=[0, 1])
+final_conf_matrix = confusion_matrix(y_train_val_true, y_train_val_binary, labels=[0, 1])
 
 # Compute final performance metrics
-metrics = compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold)
+metrics = compute_and_print_classification_metrics(y_train_val_true, y_train_val_pred, threshold)
 
 ### DISPLAY Model Performance
 save_name = generate_save_name(selected_dataset, selected_model, best_params)
 
-label_name=[]
-if selected_dataset == "BIO02":
-    label_name = ["Immature", "Mature"]
-elif selected_dataset == "BIO03":
-    label_name = ["Arrested", "Developped"]
 
 # Display and save Final Confusion Matrix
 plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
                              save_path=f"results/confusion_matrix_{save_name}.png",save_plot=save_plot)
 
 # Plot the feature loadings on the PC
-plot_pca_feature_matrix(X, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
-                            save_path=f"results/PC_loadings_heatmap{save_name}.png",save_plot=save_plot)
+#plot_pca_feature_matrix(X_train_val, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
+#                            save_path=f"results/PC_loadings_heatmap{save_name}.png",save_plot=save_plot)
 if preprocessing_param["PCA"]["do_PCA"] == True:
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
-plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution ({selected_model})",
-                             save_path=f"results/prediction_distribution_{save_name}.png",save_plot=save_plot)
-
+plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,nb_PC=preprocessing_param["PCA"]["nb_PC"],feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution Train Validation Set ({selected_model})",
+                             save_path=f"results/prediction_distribution_train_val_set{save_name}.png",save_plot=save_plot)
 # Plot and save Final ROC Curve
-plot_final_roc_curve(all_y_true, all_y_pred, title=f" ROC Curve ({selected_model})",
+plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve ({selected_model})",
                             save_path=f"results/roc_curve_{save_name}.png",save_plot=save_plot)
 
 # %% DISPLAY AND COMPUTE SHAP PLOTS
-### DISPLAY SHAP plots
 # retrain the model on the whole dataset for SHAP
 # use only standardise and PCA
 preprocessing_param["SMOTE"]["do_SMOTE"] = False
-X, y, _ = preprocess_data(X,y,preprocessing_param)
 
-# Train and predict using the selected model
-model = train_model(selected_model, X, y, task="classification", model_params=best_params)
+if split_cv_param.get("split_type") is not None:
+    X_train, y_train, X_test = preprocess_data(X_train_val,y_train_val,preprocessing_param,X_test=X_test)
+    # Train and predict using the selected model
+    model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params)
+    y_test_pred = make_prediction(model, X_test, task="classification")
+else:
+    X_train, y_train, _ = preprocess_data(X_train_val, y_train_val, preprocessing_param)
+    # Train and predict using the selected model
+    model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params)
 
 # Run SHAP on the final trained model
-plot_shap_summary(model, X, feat_names =feature_names,model_type=SHAP_model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-feature_ranking = plot_shap_bar(model, X, feat_names =feature_names, model_type=SHAP_model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
-#plot_shap_dependence(model, X, feature_idx=0, model_type=SHAP_model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
+feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
+_= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
+#plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
+# warning, this plot prevents others to open for an unkown reason, so make it the last one
+#plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
 
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
-plot_classification_results(X, all_y_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution ({selected_model})",
-                             save_path=f"results/prediction_distribution_{save_name}.png",save_plot=save_plot)
-
-# warning, this plot prevents others to open for an unkown reason, so make it the last one
-plot_shap_decision_for_binary(model, X, model_type=SHAP_model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
+plot_classification_results(X_train, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,nb_PC=preprocessing_param["PCA"]["nb_PC"],title=f"Prediction Distribution Train Validation Set ({selected_model})",
+                             save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot)
 
 
-# Keep plots open for 20 seconds
+
+# %% COMPUTE FINAL TEST RESULTS
+if split_cv_param.get("split_type") is not None:
+    compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold)
+
+    # Convert predictions to binary based on threshold
+    y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
+
+    plot_classification_results(X_test, y_test_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,nb_PC=preprocessing_param["PCA"]["nb_PC"],title=f"Prediction Distribution Test Set ({selected_model})",
+                             save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot)
+
+# %% TIME BEFORE PLOT CLOSE
+# Keep plots open for a time in seconds
 plt.pause(180)
