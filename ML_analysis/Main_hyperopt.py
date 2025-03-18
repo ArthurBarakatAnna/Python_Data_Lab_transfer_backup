@@ -41,11 +41,15 @@ preprocessing_param = {
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
-# Determine model type for SHAP
-cv_param = {"cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
-            "n_folds" : 4,
-            "shuffle":False,
-            "seed":seed}
+
+# split and cv parameters
+split_cv_param = {
+    "split_type" : "stratified", # can be None for no split, stratified, classic, or custom_imbalanced
+    "test_size": 0.2,
+    "cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
+    "n_folds" : 4,
+    "shuffle":False,
+    "seed":seed}
 
 if selected_model in ["XGBoost"]:
     SHAP_model_type = "tree"
@@ -145,7 +149,7 @@ best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
 
 # %% MODEL TRAINING WITH CV
-all_y_true,all_y_pred, y_test_pred_binary = perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
+all_y_true,all_y_pred, y_test_pred_binary = perform_cv(X, y, selected_model, best_params, preprocessing_param, split_cv_param)
 
 # %% PLOT MODEL CV RESULT
 threshold = best_params.get("threshold", 0.5)

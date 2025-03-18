@@ -136,7 +136,7 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
-    ax.set_title("Final Classification Results After CVLOO")
+    ax.set_title(title)
     plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")  # Save the figure

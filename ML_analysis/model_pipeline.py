@@ -7,6 +7,30 @@ from sklearn.model_selection import LeaveOneOut, StratifiedKFold, KFold
 from preprocessing import *
 from utility import *
 from ML_models import *
+from sklearn.model_selection import train_test_split
+
+def get_train_test_splits(X, y, split_param):
+    """
+    Generate the initial train_test split
+
+    Args:
+        X (ndarray): Feature matrix.
+        y (ndarray): Target labels.
+        split_param (dict): contains information of about type of cv and the split
+
+    Returns:
+        X_train, X_test (ndarray): Feature matrix. split as the train and test set.
+        y_train, y_test (ndarray): Target labels. split as the train and test set.
+    """
+    if split_param["split_type"] == "stratified":
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=split_param["test_size"], random_state=split_param["seed"], stratify=y)
+    elif split_param["split_type"] == "classic":
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=split_param["test_size"], random_state=split_param["seed"])
+    elif split_param["split_type"] == "custom_imbalanced":
+        raise ValueError("is not defined yet")
+    else:
+        raise ValueError(f" undefined split type: {split_param['split_type']}")
+    return X_train, X_test, y_train, y_test
 
 def get_cv_splits(X, y, cv_param):
     """
