@@ -175,10 +175,12 @@ save_name =f" {selected_dataset}_{selected_model}_hyperparam_{params_str}"
 # Display and save Final Confusion Matrix
 plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
                              save_path=f"results/confusion_matrix_{save_name}.png",save_plot=save_plot)
-# Plot the feature loadings on the PC
-plot_pca_feature_matrix(X_train_val, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names, title=f" PC Loadings Heatmap ({selected_model})",
-                            save_path=f"results/PC_loadings_heatmap{save_name}.png",save_plot=save_plot)
+
 if preprocessing_param["PCA"]["do_PCA"]:
+    # Plot the feature loadings on the PC
+    plot_pca_feature_matrix(X_train_val, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names,
+                            title=f" PC Loadings Heatmap ({selected_model})",
+                            save_path=f"results/PC_loadings_heatmap{save_name}.png", save_plot=save_plot)
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,

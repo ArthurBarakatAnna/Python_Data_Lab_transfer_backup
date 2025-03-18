@@ -79,7 +79,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
 
-def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0,1],nb_PC = 8, title="CVLOO Prediction Distribution",
+def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0,1],preprocessing_param= None, title="CVLOO Prediction Distribution",
                                 save_path="results/prediction_distribution.png", save_plot = False):
     """
     Plots the first two features of X, showing the classification results.
@@ -92,12 +92,6 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
         y (ndarray): True labels (0 or 1).
         y_pred (ndarray): Predicted labels.
     """
-
-    # Standardize & PCA
-    scaler = StandardScaler()
-    X = scaler.fit_transform(X)
-    pca = PCA(n_components=nb_PC)
-    X = pca.fit_transform(X)
 
     fig, ax = plt.subplots(figsize=(6, 5))
 
@@ -131,7 +125,7 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
     base_dir = "results"  # Base directory
     sub_dir = "Classification_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
-    os.makedirs(plot_save_dir, exist_ok=True)  # ✅ Ensure directory exists before saving
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
     # Modify the save path
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
