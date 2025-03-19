@@ -6,6 +6,9 @@ Contains functions to compute performance metrics for models.
 from sklearn.metrics import  confusion_matrix
 from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score
 import mlflow
+import numpy as np
+from sklearn.metrics import mean_squared_error, accuracy_score
+from graphs import *
 
 def compute_fnr_npv(y_true, y_pred):
     """
@@ -82,3 +85,60 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold):
     return metrics_dict
 
 
+def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_permutation=5000,
+                                  task=None,threshold=None):
+    """
+    Performs a permutation test to assess whether the model's performance is significantly better than chance.
+
+    Supports both **classification** and **regression** by randomly shuffling the labels and measuring
+    the performance distribution.
+
+    Args:
+        model (object): A trained model with a `.predict()` method.
+        X_test (ndarray): Test set features.
+        y_test (ndarray): True labels for the test set.
+        true_score (float): The true performance metric:
+            - RMSE for regression (lower is better).
+            - Accuracy for classification (higher is better).
+        seed (int): Random seed for reproducibility.
+        nb_of_permutation (int, optional): Number of permutations to perform (default: 5000).
+        task (str, optional): Specifies `"classification"` or `"regression"`. If `None`, it will be detected automatically.
+        title (str, optional): Custom title for the permutation test plot.
+        save_path (str, optional): Directory path where the plot should be saved.
+        save_plot (bool, optional): Whether to save the plot (`True`) or just display it (`False`).
+
+    Returns:
+        None. Prints whether the model achieves statistical significance and displays (or saves) a histogram plot.
+    """
+
+    np.random.seed(seed)
+    score_rand = np.empty(nb_of_permutation)
+
+    print("\nRunning permutation test to check for significance... Please wait.")
+
+    # Perform Permutations
+    for rand in range(nb_of_permutation):
+        y_true_shuffled = np.random.permutation(y_test)  # Shuffle labels
+        y_pred_shuffled = make_prediction(model, X_test, task=task)  # Predict using unchanged X_test
+
+        if task == "regression":
+            score_rand[rand] = mean_squared_error(y_true_shuffled, y_pred_shuffled, squared=False)  # Compute RMSE
+        else:  # Classification
+            # some metrics requires proba instead of binary classification
+            y_test_pred_shuffled_binary = [1 if pred >= threshold else 0 for pred in y_pred_shuffled]
+            score_rand[rand] = accuracy_score(y_true_shuffled, y_test_pred_shuffled_binary)  # Compute accuracy
+
+        if rand % 1000 == 0 and rand != 0:
+            print(f"Permutation {rand} / {nb_of_permutation} completed.")
+
+    limit1 = np.percentile(score_rand, 5)
+    limit2 = np.percentile(score_rand, 95)
+
+    #Check significance
+    if (task == "regression" and true_score < limit1) or (task == "classification" and true_score > limit2):
+        print("\033[1m" + "\n MODEL ACHIEVED SIGNIFICANCE" + "\033[0m")
+        print(f"True Score: {true_score:.4f} | 5th Percentile: {limit1:.4f} | 95th Percentile: {limit2:.4f}")
+    else:
+        print("\n Model is " + "\033[1m" + "NOT" + "\033[0m"+" significant")
+        print(f"5th Percentile: {limit1:.4f} | True Score: {true_score:.4f} | 95th Percentile: {limit2:.4f}")
+    return score_rand

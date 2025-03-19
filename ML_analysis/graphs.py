@@ -368,3 +368,37 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
+
+
+def plot_permutation_results(score_rand, true_score, task,title="Permutation_test",
+                            save_path="results/Permutation_test.PNG", save_plot = False):
+    """
+    Plots the histogram of randomized scores from the permutation test and marks the true score.
+
+    Args:
+        score_rand (ndarray): Array of permutation test scores.
+        true_score (float): The true performance score (RMSE for regression, accuracy for classification).
+        task (str): Either 'classification' or 'regression'.
+        title (str): Title of the plot.
+        save_path (str): Path to save the plot and it's name
+        save_plot (bool): Whether to save the plot.
+    """
+    limit1 = np.percentile(score_rand, 5)
+    limit2 = np.percentile(score_rand, 95)
+
+    plt.figure(figsize=(8, 6))
+    plt.hist(score_rand, bins=50, density=True, ec='black', color='#7931b0', alpha=0.7)
+    plt.xlabel('Randomized Performance Score')
+    plt.ylabel('Density')
+    plt.title(f'Permutation Test: {task.upper()} Score Distribution')
+    plt.axvline(limit1, color='black', linestyle='--', linewidth=2, label='5th Percentile')
+    plt.axvline(true_score, color='r', linestyle='solid', linewidth=3, label='True Score')
+    plt.axvline(limit2, color='black', linestyle='--', linewidth=2, label='95th Percentile')
+    plt.legend()
+    plt.title(title)
+    plt.grid(True, linestyle='dotted', alpha=0.6)
+    if save_plot:
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+    plt.show(block=False)
+
+

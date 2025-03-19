@@ -37,7 +37,7 @@ preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4},
     "PCA" : {"do_PCA": True,
-             "nb_PC": 14},
+             "nb_PC": 4},
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
@@ -64,6 +64,8 @@ if selected_dataset == "BIO02":
     label_name = ["Immature", "Mature"]
 elif selected_dataset == "BIO03":
     label_name = ["Arrested", "Developed"]
+else:
+    label_name = ["test0", "test1"]
 
 # Define available models and their parameters
 models = {
@@ -148,7 +150,8 @@ models = {
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
 print(f"Starting fold processing at {time.time()}")
-
+#X_original, y_original , feature_names = data_loader.load_ML_test_data_from_excel(filename)
+#X_original = X_original[:, 2:];feature_names = feature_names[2:]
 # %% MODEL TRAINING WITH CV
 # Retrieve selected model function and parameters
 model_params = models[selected_model]["params"]
@@ -210,7 +213,7 @@ else:
 #"""
 # Run SHAP on the final trained model
 feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-_= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
+#_= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
 #plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
 # warning, this plot prevents others to open for an unkown reason, so make it the last one
 #plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
@@ -224,14 +227,17 @@ plot_classification_results(X_train, y_train_val_true, y_train_val_binary,featur
 
 # %% COMPUTE FINAL TEST RESULTS
 if split_cv_param.get("split_type") is not None:
-    compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold)
+    metrics_dict = compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold)
 
     # Convert predictions to binary based on threshold
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
 
     plot_classification_results(X_test, y_test_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
-
+    # Call the plot function
+    score_rand = significance_permutation_test(model, X_test, y_test_true,metrics_dict["Accuracy"], seed, nb_of_permutation=5000,
+                                  task=task, threshold=threshold)
+    plot_permutation_results(score_rand, metrics_dict["Accuracy"], task, title=f"Permutation Test ({selected_model})", save_path=f"results/permutation_test_{save_name}.png", save_plot=save_plot)
 # %% TIME BEFORE PLOT CLOSE
 # Keep plots open for a time in seconds
 plt.pause(180)
