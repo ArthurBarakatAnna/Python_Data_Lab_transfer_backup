@@ -79,7 +79,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
 
-def plot_classification_results(X, y, y_pred, feature_names=None, feat_to_plot=[0, 1],
+def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_names=None, feat_to_plot=[0, 1],
                                 title="CVLOO Prediction Distribution", save_path="results/prediction_distribution.png",
                                 save_plot=False, legend_labels=None):
     """
@@ -100,6 +100,9 @@ def plot_classification_results(X, y, y_pred, feature_names=None, feat_to_plot=[
         save_plot (bool): Whether to save the plot.
         legend_labels (list): Labels for the two classes (e.g., ["Arr", "Dev"]).
     """
+    # Preprocess data
+    preprocessing_param["SMOTE"]["do_SMOTE"] = False
+    X, y, _ = preprocess_data(X, y, preprocessing_param)
 
     fig, ax = plt.subplots(figsize=(6, 5))
 
@@ -136,10 +139,10 @@ def plot_classification_results(X, y, y_pred, feature_names=None, feat_to_plot=[
     ax.set_xlim(x_min, x_max)  # Apply new limits
     # ✅ **Adding Legend for all four cases**
     legend_handles = [
-        plt.scatter([], [], color="#28a828", marker="^", s=80, label=f"{legend_labels[0]} - Correct"),
-        plt.scatter([], [], color="#00FF00", marker="o", s=160, label=f"{legend_labels[1]} - Correct"),
-        plt.scatter([], [], color="#bf0000", marker="^", s=80, label=f"{legend_labels[0]} - Error"),
-        plt.scatter([], [], color="#ff0000", marker="o", s=160, label=f"{legend_labels[1]} - Error"),
+        plt.scatter([], [], color="#28a828", marker="^", s=80,edgecolors="black", label=f"{legend_labels[0]} - Correct"),
+        plt.scatter([], [], color="#00FF00", marker="o", s=160,edgecolors="black", label=f"{legend_labels[1]} - Correct"),
+        plt.scatter([], [], color="#bf0000", marker="^", s=80,edgecolors="black", label=f"{legend_labels[0]} - Error"),
+        plt.scatter([], [], color="#ff0000", marker="o", s=160,edgecolors="black", label=f"{legend_labels[1]} - Error"),
     ]
     plt.legend(handles=legend_handles, loc="upper right", frameon=True)
     # Create directory if not exists

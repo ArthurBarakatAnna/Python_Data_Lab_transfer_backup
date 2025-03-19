@@ -30,14 +30,14 @@ selected_dataset = "BIO03"  # Change this to switch datasets
 selected_model = "SVM"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
 seed = 42  # Reproducibility
-save_plot = False
+save_plot = True
 task = "classification" # define if you want a classification or regression
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4},
     "PCA" : {"do_PCA": True,
-             "nb_PC": 4},
+             "nb_PC": 14},
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
@@ -88,18 +88,18 @@ models = {
     #"SVM": { # for bio 3 without hyperopt
     #    "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
     #},
-    "SVM": { # for bio 03 best result with hyperopt
-        "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
-    },
-    #"SVM": {  # for bio 03 dummy results
+    #"SVM": { # for bio 03 best result with hyperopt
+    #    "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
+    #},
+    #"SVM": {
     #    "params": {"C": 1, "linear": "rbf", "gamma": "scale", "threshold": 0.5}
     #},
     #"SVM": { #best result BIO02 without hyperopt
     #    "params": {"C": 10, "kernel": "rbf", "gamma": "scale", "threshold": 0.5}
     #},
-     #"SVM": { #best result BIO02 with hyperopt
-    #    "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
-    # },
+     "SVM": { #best result BIO02 with hyperopt
+        "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
+     },
     "Ridge": {
         "params": {"alpha": 1, "threshold": 0.5}
     },
@@ -187,7 +187,7 @@ if preprocessing_param["PCA"]["do_PCA"]:
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
-plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,feature_names=feature_names,title=f"Prediction Distribution Train Validation Set ({selected_model})",
+plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,title=f"Prediction Distribution Train Validation Set ({selected_model})",
                              save_path=f"results/prediction_distribution_train_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 # Plot and save Final ROC Curve
@@ -213,7 +213,7 @@ else:
 #"""
 # Run SHAP on the final trained model
 feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-#_= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
+_= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
 #plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
 # warning, this plot prevents others to open for an unkown reason, so make it the last one
 #plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
@@ -221,7 +221,7 @@ feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,mo
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
-plot_classification_results(X_train, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
+plot_classification_results(X_train, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 
@@ -232,7 +232,7 @@ if split_cv_param.get("split_type") is not None:
     # Convert predictions to binary based on threshold
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
 
-    plot_classification_results(X_test, y_test_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
+    plot_classification_results(X_test, y_test_true, y_test_pred_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
     # Call the plot function
     score_rand = significance_permutation_test(model, X_test, y_test_true,metrics_dict["Accuracy"], seed, nb_of_permutation=5000,
