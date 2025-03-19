@@ -155,7 +155,7 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     plt.plot(fpr, tpr, color='b', label=f"ROC Curve (AUC = {roc_auc:.3f})")
 
     # Plot the diagonal (random chance)
-    plt.plot([0, 1], [0, 1], linestyle="--", color="gray", label="Random Guess")
+    plt.plot([0, 1], [0, 1], linestyle="--", color="gray", label="Dummy Model (Random Guess)")
 
     plt.xlabel("False Positive Rate")
     plt.ylabel("True Positive Rate")

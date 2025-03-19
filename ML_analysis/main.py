@@ -83,21 +83,21 @@ models = {
     "NB": {
         "params": {"var_smoothing": 0.05,  "threshold": 0.5}
     },
-    "SVM": { # for bio 3 without hyperopt
-        "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
-    },
-    #"SVM": { # for bio 03 best result with hyperopt
-    #    "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
+    #"SVM": { # for bio 3 without hyperopt
+    #    "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
     #},
+    "SVM": { # for bio 03 best result with hyperopt
+        "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
+    },
     #"SVM": {  # for bio 03 dummy results
     #    "params": {"C": 1, "linear": "rbf", "gamma": "scale", "threshold": 0.5}
     #},
     #"SVM": { #best result BIO02 without hyperopt
-    #    "params": {"C": 5, "kernel": "rbf", "gamma": "auto", "threshold": 0.5}
+    #    "params": {"C": 10, "kernel": "rbf", "gamma": "scale", "threshold": 0.5}
     #},
      #"SVM": { #best result BIO02 with hyperopt
-     #   "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
-     #},
+    #    "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
+    # },
     "Ridge": {
         "params": {"alpha": 1, "threshold": 0.5}
     },

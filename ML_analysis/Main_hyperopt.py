@@ -25,7 +25,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO03"
+selected_dataset = "BIO02"
 selected_model = "SVM"
 # Set parameters
 seed = 42  # Reproducibility
