@@ -79,28 +79,36 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.show(block=False)  # Prevents the figure from freezing in interactive environments
 
 
-def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0,1],preprocessing_param= None, title="CVLOO Prediction Distribution",
-                                save_path="results/prediction_distribution.png", save_plot = False):
+def plot_classification_results(X, y, y_pred, feature_names=None, feat_to_plot=[0, 1],
+                                title="CVLOO Prediction Distribution", save_path="results/prediction_distribution.png",
+                                save_plot=False, legend_labels=None):
     """
     Plots the first two features of X, showing the classification results.
-    - Class 0 is plotted as a **triangle (`^`)** (smaller size).
-    - Class 1 is plotted as a **circle (`o`)** (double size).
+    - Class 0 is plotted as a **triangle (`^`)**.
+    - Class 1 is plotted as a **circle (`o`)**.
     - **Brighter green if correctly predicted, brighter red if misclassified**.
+    - Adds a legend for correctly and incorrectly classified points.
 
     Args:
         X (ndarray): Feature set (first two dimensions used).
         y (ndarray): True labels (0 or 1).
         y_pred (ndarray): Predicted labels.
+        feature_names (list): Names of the features.
+        feat_to_plot (list): Indices of the features to plot.
+        title (str): Plot title.
+        save_path (str): Path to save the plot.
+        save_plot (bool): Whether to save the plot.
+        legend_labels (list): Labels for the two classes (e.g., ["Arr", "Dev"]).
     """
 
     fig, ax = plt.subplots(figsize=(6, 5))
 
     # Define colors and marker sizes
     colors = {
-        (0, 0): "#28a828",  # Brighter green for correctly predicted Class 0
-        (1, 1): "#00FF00",  # Even brighter green for correctly predicted Class 1
-        (0, 1): "#bf0000",  # Bright red for incorrectly predicted Class 0
-        (1, 0): "#ff0000"   # Even brighter red for incorrectly predicted Class 1
+        (0, 0): "#28a828",  # Correct Class 0 - Green triangle
+        (1, 1): "#00FF00",  # Correct Class 1 - Green circle
+        (0, 1): "#bf0000",  # Incorrect Class 0 - Red triangle
+        (1, 0): "#ff0000"   # Incorrect Class 1 - Red circle
     }
     sizes = {
         0: 80,  # Size for Class 0
@@ -120,20 +128,37 @@ def plot_classification_results(X, y, y_pred, feature_names=None,feat_to_plot=[0
     ax.set_xlabel(feature_names[feat_to_plot[0]])
     ax.set_ylabel(feature_names[feat_to_plot[1]])
     plt.title(title)
-
-    # change the name to add a specific directory
-    base_dir = "results"  # Base directory
-    sub_dir = "Classification_plots"  # New subdirectory
-    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    # Extend the x-axis range so that the legend isn't on the plot
+    x_min, x_max = X[:, feat_to_plot[0]].min(), X[:, feat_to_plot[0]].max()
+    x_range = x_max - x_min
+    x_min -= 0.05 * x_range  # Extend le by 5%
+    x_max += 0.25 * x_range  # Extend right by 25%
+    ax.set_xlim(x_min, x_max)  # Apply new limits
+    # ✅ **Adding Legend for all four cases**
+    legend_handles = [
+        plt.scatter([], [], color="#28a828", marker="^", s=80, label=f"{legend_labels[0]} - Correct"),
+        plt.scatter([], [], color="#00FF00", marker="o", s=160, label=f"{legend_labels[1]} - Correct"),
+        plt.scatter([], [], color="#bf0000", marker="^", s=80, label=f"{legend_labels[0]} - Error"),
+        plt.scatter([], [], color="#ff0000", marker="o", s=160, label=f"{legend_labels[1]} - Error"),
+    ]
+    plt.legend(handles=legend_handles, loc="upper right", frameon=True)
+    # Create directory if not exists
+    base_dir = "results"
+    sub_dir = "Classification_plots"
+    plot_save_dir = os.path.join(base_dir, sub_dir)
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
-    # Modify the save path
-    file_name = os.path.basename(save_path)  # Extract filename
-    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
+    # Modify the save path
+    file_name = os.path.basename(save_path)
+    save_path = os.path.join(plot_save_dir, file_name)
+
+    # Final plot adjustments
     ax.set_title(title)
     plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
+
     if save_plot:
-        plt.savefig(save_path, dpi=600, bbox_inches="tight")  # Save the figure
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")  # ✅ High-resolution save
+
     plt.show(block=False)
 
 

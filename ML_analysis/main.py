@@ -185,7 +185,7 @@ if preprocessing_param["PCA"]["do_PCA"]:
 
 # display how every point was plotted as the test set,
 plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,feature_names=feature_names,title=f"Prediction Distribution Train Validation Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_train_set_{save_name}.png",save_plot=save_plot)
+                             save_path=f"results/prediction_distribution_train_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 # Plot and save Final ROC Curve
 plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve ({selected_model})",
@@ -219,7 +219,7 @@ _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_typ
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
 plot_classification_results(X_train, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot)
+                             save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 
 # %% COMPUTE FINAL TEST RESULTS
@@ -230,7 +230,7 @@ if split_cv_param.get("split_type") is not None:
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
 
     plot_classification_results(X_test, y_test_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot)
+                             save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 # %% TIME BEFORE PLOT CLOSE
 # Keep plots open for a time in seconds

@@ -191,8 +191,8 @@ if preprocessing_param["PCA"]["do_PCA"] == True:
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
-plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution Train Validation Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_train_val_set{save_name}.png",save_plot=save_plot)
+plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution Train Validation Set ({selected_model})",
+                             save_path=f"results/prediction_distribution_train_val_set{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 # Plot and save Final ROC Curve
 plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve ({selected_model})",
                             save_path=f"results/roc_curve_{save_name}.png",save_plot=save_plot)
@@ -222,8 +222,8 @@ _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_typ
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
-plot_classification_results(X_train, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,preprocessing_param=preprocessing_param,title=f"Prediction Distribution Train Validation Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot)
+plot_classification_results(X_train, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
+                             save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 
 
@@ -234,8 +234,8 @@ if split_cv_param.get("split_type") is not None:
     # Convert predictions to binary based on threshold
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
 
-    plot_classification_results(X_test, y_test_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,preprocessing_param=preprocessing_param,title=f"Prediction Distribution Test Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot)
+    plot_classification_results(X_test, y_test_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
+                             save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 # %% TIME BEFORE PLOT CLOSE
 # Keep plots open for a time in seconds
