@@ -29,7 +29,7 @@ def compute_fnr_npv(y_true, y_pred):
     return fnr, npv
 
 
-def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold):
+def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,print_metrics=False):
     """
     Computes and prints final performance metrics for a classification model.
 
@@ -59,17 +59,17 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold):
         "Accuracy": final_accuracy,
         "Balanced Accuracy": final_balanced_accuracy,
         "AUC": final_auc,
-        "Recall": final_recall,
+        "Sensitivity": final_recall,
         "Precision": final_precision,
         "NPV": npv_value,
         "FNR": fnr_value,
         "F1-score": final_f1
     }
-
-    # Print Final Model Performance
-    print("\nFinal Model Performance with Leave-One-Out CV:")
-    for metric, value in metrics_dict.items():
-        print(f"{metric}: {value:.4f}")
+    if print_metrics:
+        # Print Final Model Performance
+        print("\nFinal Model Performance with Leave-One-Out CV:")
+        for metric, value in metrics_dict.items():
+            print(f"{metric}: {value:.4f}")
 
     """
     # Log metrics to MLflow
@@ -85,7 +85,7 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold):
     return metrics_dict
 
 
-def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_permutation=5000,
+def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_permutation=5000,selected_metric="Accuracy",
                                   task=None,threshold=None):
     """
     Performs a permutation test to assess whether the model's performance is significantly better than chance.
@@ -106,6 +106,7 @@ def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_
         title (str, optional): Custom title for the permutation test plot.
         save_path (str, optional): Directory path where the plot should be saved.
         save_plot (bool, optional): Whether to save the plot (`True`) or just display it (`False`).
+        selected_metric (str, optional): The metric used to select the permutation test.
 
     Returns:
         None. Prints whether the model achieves statistical significance and displays (or saves) a histogram plot.
@@ -124,9 +125,8 @@ def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_
         if task == "regression":
             score_rand[rand] = mean_squared_error(y_true_shuffled, y_pred_shuffled, squared=False)  # Compute RMSE
         else:  # Classification
-            # some metrics requires proba instead of binary classification
-            y_test_pred_shuffled_binary = [1 if pred >= threshold else 0 for pred in y_pred_shuffled]
-            score_rand[rand] = accuracy_score(y_true_shuffled, y_test_pred_shuffled_binary)  # Compute accuracy
+            metrics_dict = compute_and_print_classification_metrics(y_true_shuffled, y_pred_shuffled, threshold,print_metrics=False)
+            score_rand[rand] = metrics_dict[selected_metric]
 
         if rand % 1000 == 0 and rand != 0:
             print(f"Permutation {rand} / {nb_of_permutation} completed.")

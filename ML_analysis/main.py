@@ -12,7 +12,15 @@ import os
 from sklearn.metrics import  confusion_matrix
 import time
 
-# %% SETUP PARAMETERS AND DATA
+# %%LOAD DATA
+# load the data
+selected_dataset = "ML_test"  # Change this to switch datasets
+filename = config.DATA_PATH[selected_dataset]
+#X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
+
+X_original, y_original , feature_names = data_loader.load_ML_test_data_from_excel(filename)
+X_original = X_original[:, 2:];feature_names = feature_names[2:]
+# %% SETUP PARAMETERS
 # Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
 # note that hyperopt isn't multiprocessing so far
 #os.environ["LOKY_MAX_CPU_COUNT"] = "32"  # Limits Joblib
@@ -24,27 +32,28 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 USE_MLFLOW = True  # Set to False to disable tracking
 
 # Define the elements to extract from dict, these are the main parameters of the run
-# Load dataset
-selected_dataset = "BIO02"  # Change this to switch datasets
 # Select model easily by changing this variable
 selected_model = "SVM"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
 seed = 42  # Reproducibility
-save_plot = True
+nb_PC = 14
+# Ensure nb_PC doesn't exceed the number of features in X_original
+nb_PC = min(nb_PC, X_original.shape[1])
+save_plot = False
 task = "classification" # define if you want a classification or regression
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : True,
+    "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4},
     "PCA" : {"do_PCA": True,
-             "nb_PC": 14},
+             "nb_PC": nb_PC},
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
 
 # split and cv parameters
 split_cv_param = {
-    #"split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
+    "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.2,
     "cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
@@ -146,12 +155,7 @@ models = {
     }
 }
 
-# load the data
-filename = config.DATA_PATH[selected_dataset]
-X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
-print(f"Starting fold processing at {time.time()}")
-#X_original, y_original , feature_names = data_loader.load_ML_test_data_from_excel(filename)
-#X_original = X_original[:, 2:];feature_names = feature_names[2:]
+
 # %% MODEL TRAINING WITH CV
 # Retrieve selected model function and parameters
 model_params = models[selected_model]["params"]
@@ -169,7 +173,7 @@ threshold = models[selected_model]["params"].get("threshold", 0.5)
 final_conf_matrix = confusion_matrix(y_train_val_true, y_train_val_binary, labels=[0, 1])
 
 # Compute final performance metrics
-metrics = compute_and_print_classification_metrics(y_train_val_true, y_train_val_pred,threshold)
+metrics = compute_and_print_classification_metrics(y_train_val_true, y_train_val_pred,threshold,print_metrics=True)
 
 # Prepare name from dict : Convert parameters dictionary into a string-friendly format
 params_str = "_".join(f"{key}_{value}" for key, value in model_params.items())
@@ -227,7 +231,7 @@ plot_classification_results(X_train, y_train_val_true, y_train_val_binary,prepro
 
 # %% COMPUTE FINAL TEST RESULTS
 if split_cv_param.get("split_type") is not None:
-    metrics_dict = compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold)
+    metrics_dict = compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold,print_metrics=True)
 
     # Convert predictions to binary based on threshold
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
@@ -235,8 +239,8 @@ if split_cv_param.get("split_type") is not None:
     plot_classification_results(X_test, y_test_true, y_test_pred_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
     # Call the plot function
-    score_rand = significance_permutation_test(model, X_test, y_test_true,metrics_dict["Accuracy"], seed, nb_of_permutation=5000,
-                                  task=task, threshold=threshold)
+    score_rand = significance_permutation_test(model=model,X_test=X_test,y_test=y_test_true,true_score=metrics_dict["AUC"],
+                                               seed=seed, nb_of_permutation=5000,selected_metric="Accuracy", task=task, threshold=threshold)
     plot_permutation_results(score_rand, metrics_dict["Accuracy"], task, title=f"Permutation Test ({selected_model})", save_path=f"results/permutation_test_{save_name}.png", save_plot=save_plot)
 # %% TIME BEFORE PLOT CLOSE
 # Keep plots open for a time in seconds
