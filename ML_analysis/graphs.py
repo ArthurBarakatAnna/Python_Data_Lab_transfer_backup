@@ -50,33 +50,68 @@ def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pre
 
 
 
-def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Confusion Matrix",save_path="results/confusion_matrix.png", save_plot = False):
+import numpy as np
+import seaborn as sns
+import matplotlib.pyplot as plt
+import os
+
+def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Confusion Matrix",
+                          save_path="results/confusion_matrix.png", save_plot=False, normalize=True):
     """
-    Plots a confusion matrix using seaborn.
+    Plots a confusion matrix using seaborn, displaying both counts and percentages,
+    with an option to color based on accuracy per class.
 
     Parameters:
-    - conf_matrix: 2D array (confusion matrix)
-    - labels: List of class labels (default: ["Class 0", "Class 1"])
-    - title: Title of the plot (default: "Confusion Matrix", could add if it's a cv, a cvloo)
+    - conf_matrix: 2D NumPy array (confusion matrix).
+    - labels: List of class labels (default: ["Class 0", "Class 1"]).
+    - title: Title of the plot (default: "Confusion Matrix").
+    - save_path: Path to save the figure.
+    - save_plot: If True, saves the plot to the specified path.
+    - normalize: If True, colors based on per-class accuracy instead of raw count.
     """
 
     plt.figure(figsize=(5, 4))
-    sns.heatmap(conf_matrix, annot=True, fmt=".0f", cmap="Blues", xticklabels=labels, yticklabels=labels)
+
+    # Normalize confusion matrix row-wise (per-class accuracy)
+    if normalize:
+        conf_matrix_display = conf_matrix.astype(float) / conf_matrix.sum(axis=1, keepdims=True)
+    else:
+        conf_matrix_display = conf_matrix  # Use raw values
+
+    # Compute percentages for annotation
+    conf_matrix_percent = conf_matrix.astype(float) / conf_matrix.sum(axis=1, keepdims=True) * 100
+    conf_matrix_percent = np.nan_to_num(conf_matrix_percent)  # Handle divisions by zero
+
+    # Create annotation text (both count and percentage)
+    annot_text = np.array([
+        [f"{conf_matrix[i, j]}\n({conf_matrix_percent[i, j]:.1f}%)" for j in range(conf_matrix.shape[1])]
+        for i in range(conf_matrix.shape[0])
+    ])
+
+    # Heatmap with per-class normalization
+    sns.heatmap(conf_matrix_display, annot=annot_text, fmt="", cmap="Blues", xticklabels=labels, yticklabels=labels,
+                cbar=True, annot_kws={"size": 12}, linecolor="black")
+
     plt.xlabel("Predicted Class")
     plt.ylabel("True Class")
     plt.title(title)
 
-    # change the name to add a specific directory
-    base_dir = "results"  # Base directory
-    sub_dir = "Classification_plots"  # New subdirectory
-    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
-    os.makedirs(plot_save_dir, exist_ok=True)  # ✅ Ensure directory exists before saving
-    # Modify the save path
-    file_name = os.path.basename(save_path)  # Extract filename
-    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+    # Ensure the save directory exists
+    base_dir = "results"
+    sub_dir = "Classification_plots"
+    plot_save_dir = os.path.join(base_dir, sub_dir)
+    os.makedirs(plot_save_dir, exist_ok=True)
+
+    # Modify save path
+    file_name = os.path.basename(save_path)
+    save_path = os.path.join(plot_save_dir, file_name)
+
+    # Save the plot if required
     if save_plot:
-        plt.savefig(save_path, dpi=600, bbox_inches="tight")  # Save the figure
-    plt.show(block=False)  # Prevents the figure from freezing in interactive environments
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+
+    plt.show(block=False)  # Prevents freezing in interactive environments
+
 
 
 def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_names=None, feat_to_plot=[0, 1],

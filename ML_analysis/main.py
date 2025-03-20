@@ -25,7 +25,7 @@ USE_MLFLOW = True  # Set to False to disable tracking
 
 # Define the elements to extract from dict, these are the main parameters of the run
 # Load dataset
-selected_dataset = "BIO03"  # Change this to switch datasets
+selected_dataset = "BIO02"  # Change this to switch datasets
 # Select model easily by changing this variable
 selected_model = "SVM"  # Change this to test different models (e.g., "AdaBoost", "KNN", etc.)
 # Set parameters
@@ -97,9 +97,9 @@ models = {
     #"SVM": { #best result BIO02 without hyperopt
     #    "params": {"C": 10, "kernel": "rbf", "gamma": "scale", "threshold": 0.5}
     #},
-     "SVM": { #best result BIO02 with hyperopt
+    "SVM": { #best result BIO02 with hyperopt
         "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
-     },
+    },
     "Ridge": {
         "params": {"alpha": 1, "threshold": 0.5}
     },
