@@ -12,9 +12,9 @@ plt.rcParams.update({
     'font.family': 'Calibri',
     'font.size': 14,           # Default font size for everything
     'axes.labelsize': 16,      # Font size for x and y labels
-    'xtick.labelsize': 12,     # Font size for x tick labels
-    'ytick.labelsize': 12,     # Font size for y tick labels
-    'legend.fontsize': 14,     # Font size for legend
+    'xtick.labelsize': 16,     # Font size for x tick labels
+    'ytick.labelsize': 16,     # Font size for y tick labels
+    'legend.fontsize': 16,     # Font size for legend
     'axes.titlesize': 16       # Font size for plot titles
 })
 
@@ -101,11 +101,13 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
 
     # Heatmap with per-class normalization
     sns.heatmap(conf_matrix_display, annot=annot_text, fmt="", cmap="Blues", xticklabels=labels, yticklabels=labels,
-                cbar=True, annot_kws={"size": 12}, linecolor="black")
+                cbar=True, annot_kws={"size": 18}, linecolor="black")
 
     plt.xlabel("Predicted Class")
     plt.ylabel("True Class")
     plt.title(title)
+    plt.xticks(fontsize=16)
+    plt.yticks(fontsize=16)
 
     # Ensure the save directory exists
     base_dir = "results"
@@ -240,7 +242,7 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     base_dir = "results"  # Base directory
     sub_dir = "ROC_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
-    os.makedirs(plot_save_dir, exist_ok=True)  # ✅ Ensure directory exists before saving
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
     # Modify the save path
     file_name = os.path.basename(save_path)  # Extract filename
     save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
@@ -427,12 +429,12 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     df_pca = pd.DataFrame(pca_components, index=[f"PC{i + 1}" for i in range(num_pcs)], columns=feature_names)
 
     plt.figure(figsize=(12, 6))
-    ax = sns.heatmap(df_pca, annot=True, cmap="coolwarm", center=0, fmt=".2f", linewidths=0.5, cbar=True)
+    ax = sns.heatmap(df_pca, annot=True, cmap="coolwarm",annot_kws={"size": 13}, center=0, fmt=".2f", linewidths=0.5, cbar=True)
     plt.title(title)
     plt.xlabel("Features")
     plt.ylabel("Principal Components")
 
-    ax.set_xticklabels(ax.get_xticklabels(), rotation=20, ha="right")
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=25, ha="right")
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
