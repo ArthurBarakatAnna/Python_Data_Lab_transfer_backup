@@ -8,6 +8,17 @@ import os
 import shap
 import matplotlib.pyplot as plt
 
+plt.rcParams.update({
+    'font.family': 'Calibri',
+    'font.size': 14,           # Default font size for everything
+    'axes.labelsize': 16,      # Font size for x and y labels
+    'xtick.labelsize': 12,     # Font size for x tick labels
+    'ytick.labelsize': 12,     # Font size for y tick labels
+    'legend.fontsize': 14,     # Font size for legend
+    'axes.titlesize': 16       # Font size for plot titles
+})
+
+
 #WARNING FUNCTION DEPRECATED
 def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pred, fold, save_plot = False):
     """
@@ -259,6 +270,13 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
     plt.figure(figsize=(10, 6))
     shap.summary_plot(shap_values, X_train,feature_names=feat_names, show=False)
 
+    # change shap plot style
+    plt.rcParams["font.family"] = "Calibri"
+    plt.title("SHAP Summary", fontsize=16)
+    plt.xticks(fontsize=16)
+    plt.yticks(fontsize=16)
+    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
+
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
@@ -295,6 +313,13 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
     plt.figure(figsize=(10, 6))
     shap.summary_plot(shap_values, X_train,feature_names=feat_names, plot_type="bar", show=False)
 
+    # change shap plot style
+    plt.rcParams["font.family"] = "Calibri"
+    plt.title("SHAP BAR", fontsize=16)
+    plt.xticks(fontsize=16)
+    plt.yticks(fontsize=16)
+    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
+
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
@@ -324,6 +349,13 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
 
     plt.figure(figsize=(10, 6))
     shap.dependence_plot(feature_idx, shap_values.values, X_train, show=False)
+
+    # change shap plot style
+    plt.rcParams["font.family"] = "Calibri"
+    plt.title("SHAP Dependence", fontsize=16)
+    plt.xticks(fontsize=16)
+    plt.yticks(fontsize=16)
+    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
@@ -357,6 +389,14 @@ def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, 
     plt.figure(figsize=(12, 6))
     # it seems shap decision_plot is stuck somewhere, preventing other plots from running
     shap.decision_plot(expected_value, shap_values.values, feature_names=feat_names)#, link="logit")
+
+    # change shap plot style
+    plt.rcParams["font.family"] = "Calibri"
+    plt.title("SHAP Decision", fontsize=16)
+    plt.xlabel("SHAP Value", fontsize=16)
+    plt.xticks(fontsize=16)
+    plt.yticks(fontsize=16)
+    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory

@@ -10,16 +10,17 @@ from preprocessing import *
 import matplotlib.pyplot as plt
 import os
 from sklearn.metrics import  confusion_matrix
-import time
+
+
 
 # %%LOAD DATA
 # load the data
-selected_dataset = "ML_test"  # Change this to switch datasets
+selected_dataset = "BIO03"  # Change this to switch datasets
 filename = config.DATA_PATH[selected_dataset]
-#X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
+X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
 
-X_original, y_original , feature_names = data_loader.load_ML_test_data_from_excel(filename)
-X_original = X_original[:, 2:];feature_names = feature_names[2:]
+#X_original, y_original , feature_names = data_loader.load_ML_test_data_from_excel(filename)
+#X_original = X_original[:, 2:];feature_names = feature_names[2:]
 # %% SETUP PARAMETERS
 # Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
 # note that hyperopt isn't multiprocessing so far
@@ -53,7 +54,7 @@ preprocessing_param = {
 
 # split and cv parameters
 split_cv_param = {
-    "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
+    #"split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.2,
     "cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
@@ -94,9 +95,9 @@ models = {
     "NB": {
         "params": {"var_smoothing": 0.05,  "threshold": 0.5}
     },
-    #"SVM": { # for bio 3 without hyperopt
-    #    "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
-    #},
+    "SVM": { # for bio 3 without hyperopt
+        "params": {"C": 10, "kernel":"rbf","gamma":"scale","threshold": 0.15} # rbf and sigmoid or poly can be interesting
+    },
     #"SVM": { # for bio 03 best result with hyperopt
     #    "params": {"C":  7, "kernel": "rbf", "gamma": "scale", "threshold": 0.25}
     #},
@@ -106,9 +107,9 @@ models = {
     #"SVM": { #best result BIO02 without hyperopt
     #    "params": {"C": 10, "kernel": "rbf", "gamma": "scale", "threshold": 0.5}
     #},
-    "SVM": { #best result BIO02 with hyperopt
-        "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
-    },
+    #"SVM": { #best result BIO02 with hyperopt
+    #    "params": {"C": 7, "kernel": "rbf", "gamma": "scale", "threshold": 0.6}
+    #},
     "Ridge": {
         "params": {"alpha": 1, "threshold": 0.5}
     },
