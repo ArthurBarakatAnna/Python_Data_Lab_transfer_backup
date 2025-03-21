@@ -44,7 +44,7 @@ save_plot = False
 task = "classification" # define if you want a classification or regression
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : False,
+    "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4},
     "PCA" : {"do_PCA": True,
              "nb_PC": nb_PC},
