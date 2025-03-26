@@ -10,11 +10,11 @@ import matplotlib.pyplot as plt
 
 plt.rcParams.update({
     'font.family': 'Calibri',
-    'font.size': 14,           # Default font size for everything
-    'axes.labelsize': 16,      # Font size for x and y labels
-    'xtick.labelsize': 16,     # Font size for x tick labels
-    'ytick.labelsize': 16,     # Font size for y tick labels
-    'legend.fontsize': 16,     # Font size for legend
+    'font.size': 16,           # Default font size for everything
+    'axes.labelsize': 18,      # Font size for x and y labels
+    'xtick.labelsize': 18,     # Font size for x tick labels
+    'ytick.labelsize': 18,     # Font size for y tick labels
+    'legend.fontsize': 18,     # Font size for legend
     'axes.titlesize': 16       # Font size for plot titles
 })
 
@@ -101,7 +101,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
 
     # Heatmap with per-class normalization
     sns.heatmap(conf_matrix_display, annot=annot_text, fmt="", cmap="Blues", xticklabels=labels, yticklabels=labels,
-                cbar=True, annot_kws={"size": 18}, linecolor="black")
+                cbar=True, annot_kws={"size": 18, "weight": "bold"}, linecolor="black")
 
     plt.xlabel("Predicted Class")
     plt.ylabel("True Class")
@@ -252,7 +252,7 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
 
 def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_path=None, save_plot = False):
     """
-    Generate SHAP summary plot.
+    Generate SHAP summary plot. by selecting a number of feature_names to plot, you choose how many features are plotted
 
     Args:
         model: Trained model.
@@ -270,14 +270,14 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
     feature_ranking = sorted(zip(feat_names, mean_abs_shap), key=lambda x: x[1], reverse=True)
 
     plt.figure(figsize=(10, 6))
-    shap.summary_plot(shap_values, X_train,feature_names=feat_names, show=False)
+    shap.summary_plot(shap_values.values[:, 0:len(feat_names)], X_train[:,0:len(feat_names)],feature_names=feat_names, show=False)
 
     # change shap plot style
     plt.rcParams["font.family"] = "Calibri"
     plt.title("SHAP Summary", fontsize=16)
-    plt.xticks(fontsize=16)
-    plt.yticks(fontsize=16)
-    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
+    plt.xticks(fontsize=18)
+    plt.yticks(fontsize=18)
+    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=18)
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
@@ -295,7 +295,7 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
 
 def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=None, save_plot = False):
     """
-    Generate SHAP bar chart for feature importance ranking.
+    Generate SHAP bar chart for feature importance ranking. by selecting a number of feature_names to plot, you choose how many features are plotted
 
     Args:
         model: Trained model.
@@ -313,14 +313,14 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
     feature_ranking = sorted(zip(feat_names, mean_abs_shap), key=lambda x: x[1], reverse=True)
 
     plt.figure(figsize=(10, 6))
-    shap.summary_plot(shap_values, X_train,feature_names=feat_names, plot_type="bar", show=False)
+    shap.summary_plot(shap_values.values[:, 0:len(feat_names)], X_train[:,0:len(feat_names)],feature_names=feat_names, plot_type="bar", show=False)
 
     # change shap plot style
     plt.rcParams["font.family"] = "Calibri"
     plt.title("SHAP BAR", fontsize=16)
-    plt.xticks(fontsize=16)
-    plt.yticks(fontsize=16)
-    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
+    plt.xticks(fontsize=18)
+    plt.yticks(fontsize=18)
+    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=18)
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
@@ -428,7 +428,7 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
 
     df_pca = pd.DataFrame(pca_components, index=[f"PC{i + 1}" for i in range(num_pcs)], columns=feature_names)
 
-    plt.figure(figsize=(12, 6))
+    plt.figure(figsize=(16, 6))
     ax = sns.heatmap(df_pca, annot=True, cmap="coolwarm",annot_kws={"size": 13}, center=0, fmt=".2f", linewidths=0.5, cbar=True)
     plt.title(title)
     plt.xlabel("Features")
@@ -448,6 +448,66 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
+
+def plot_pca_feature_matrix_imshow(X, n_components=None, feature_names=None, title="PC loadings heatmap",
+                            save_path="results/PC_loadings_heatmap.png", save_plot=False):
+
+    # Perform PCA
+    pca = PCA(n_components=n_components)
+    pca_components = pca.fit(X).components_
+
+    num_pcs, num_features = pca_components.shape
+
+    if feature_names is None:
+        feature_names = [f"Feature {i + 1}" for i in range(num_features)]
+
+    df_pca = pd.DataFrame(pca_components, index=[f"PC{i + 1}" for i in range(num_pcs)], columns=feature_names)
+
+    # Normalize values and compute alpha transparency
+    data = df_pca.values
+    norm_data = (data - data.min()) / (data.max() - data.min()) if data.max() != data.min() else np.zeros_like(data)
+    alpha_values = np.abs(data) / np.max(np.abs(data)) if np.max(np.abs(data)) != 0 else np.zeros_like(data)
+
+    cmap = plt.get_cmap("coolwarm")
+    rgba = cmap(norm_data)
+    rgba[..., -1] = alpha_values
+
+    # Plot with wider aspect ratio for rectangular cells
+    fig, ax = plt.subplots(figsize=(20, 4))  # Wider figure
+    ax.imshow(rgba, aspect='auto')  # Set aspect to 'auto' for flexibility
+
+    # Draw white borders and text
+    for i in range(data.shape[0]):
+        for j in range(data.shape[1]):
+            rect = plt.Rectangle((j - 0.5, i - 0.5), 1, 1,
+                                 edgecolor='white', facecolor='none', linewidth=0.5)
+            ax.add_patch(rect)
+            ax.text(j, i, f"{data[i, j]:.2f}", ha='center', va='center', color='black', fontsize=13)
+
+    ax.set_xticks(np.arange(num_features))
+    ax.set_yticks(np.arange(num_pcs))
+    ax.set_xticklabels(feature_names, rotation=25, ha="right")
+    ax.set_yticklabels([f"PC{i + 1}" for i in range(num_pcs)])
+    ax.set_xlim(-0.5, num_features - 0.5)
+    ax.set_ylim(num_pcs - 0.5, -0.5)
+    ax.set_title(title)
+    ax.set_xlabel("Features")
+    ax.set_ylabel("Principal Components")
+    ax.grid(False)
+    ax.tick_params(which='both', bottom=False, left=False)
+
+    # Save logic
+    base_dir = "results"
+    sub_dir = "PCA_plots"
+    plot_save_dir = os.path.join(base_dir, sub_dir)
+    os.makedirs(plot_save_dir, exist_ok=True)
+    file_name = os.path.basename(save_path)
+    save_path = os.path.join(plot_save_dir, file_name)
+
+    if save_plot:
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+    plt.show(block=False)
+
 
 
 def plot_permutation_results(score_rand, true_score, task,title="Permutation_test",

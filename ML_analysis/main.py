@@ -217,8 +217,8 @@ else:
 
 #"""
 # Run SHAP on the final trained model
-feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-_= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
+feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names[0:8],model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
+_= plot_shap_bar(model, X_train, feat_names =feature_names[0:8], model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
 #plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
 # warning, this plot prevents others to open for an unkown reason, so make it the last one
 #plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
