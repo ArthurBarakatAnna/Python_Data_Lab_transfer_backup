@@ -25,7 +25,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO02"
+selected_dataset = "BIO02_EXP06"
 selected_model = "SVM"
 # Set parameters
 seed = 42  # Reproducibility
@@ -33,12 +33,16 @@ save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = True  # Set to False to disable MLflow logging
-
+"""
+nb_PC = 14
+# Ensure nb_PC doesn't exceed the number of features in X_original
+nb_PC = min(nb_PC, X_original.shape[1])
+"""
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4},
     "PCA" : {"do_PCA": True,
-             "nb_PC": 14},
+             "nb_PC": 7},
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
@@ -62,6 +66,8 @@ else:
 
 label_name=[]
 if selected_dataset == "BIO02":
+    label_name = ["Immature", "Mature"]
+elif selected_dataset == "BIO02_EXP06":
     label_name = ["Immature", "Mature"]
 elif selected_dataset == "BIO03":
     label_name = ["Arrested", "Developped"]
@@ -162,7 +168,7 @@ best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,split
 # Extract best kernel as best_params has indexes for hp.choice lists
 best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
-
+best_params["threshold"] = 0.5
 # %% MODEL TRAINING WITH CV
 y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param)
 
@@ -191,7 +197,7 @@ if preprocessing_param["PCA"]["do_PCA"] == True:
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
-plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution Train Validation Set ({selected_model})",
+plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution Train Validation Set ({selected_model})",
                              save_path=f"results/prediction_distribution_train_val_set{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 # Plot and save Final ROC Curve
 plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve ({selected_model})",
@@ -222,7 +228,7 @@ _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_typ
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
-plot_classification_results(X_train, y_train_val_true, y_train_val_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
+plot_classification_results(X_train, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 
@@ -234,7 +240,7 @@ if split_cv_param.get("split_type") is not None:
     # Convert predictions to binary based on threshold
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
 
-    plot_classification_results(X_test, y_test_true, y_test_pred_binary,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
+    plot_classification_results(X_test, y_test_true, y_test_pred_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 # %% TIME BEFORE PLOT CLOSE

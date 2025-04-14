@@ -40,7 +40,7 @@ seed = 42  # Reproducibility
 nb_PC = 14
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
-save_plot = True
+save_plot = False
 task = "classification" # define if you want a classification or regression
 
 preprocessing_param = {

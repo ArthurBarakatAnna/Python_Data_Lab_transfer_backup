@@ -10,11 +10,11 @@ import matplotlib.pyplot as plt
 
 plt.rcParams.update({
     'font.family': 'Calibri',
-    'font.size': 16,           # Default font size for everything
-    'axes.labelsize': 18,      # Font size for x and y labels
-    'xtick.labelsize': 18,     # Font size for x tick labels
-    'ytick.labelsize': 18,     # Font size for y tick labels
-    'legend.fontsize': 18,     # Font size for legend
+    'font.size': 32,#16,           # Default font size for everything
+    'axes.labelsize': 36,#18,      # Font size for x and y labels
+    'xtick.labelsize': 32,#18,     # Font size for x tick labels
+    'ytick.labelsize': 32,#18,     # Font size for y tick labels
+    'legend.fontsize': 16,     # Font size for legend
     'axes.titlesize': 16       # Font size for plot titles
 })
 
@@ -185,7 +185,7 @@ def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_n
     x_min -= 0.05 * x_range  # Extend le by 5%
     x_max += 0.25 * x_range  # Extend right by 25%
     ax.set_xlim(x_min, x_max)  # Apply new limits
-    # ✅ **Adding Legend for all four cases**
+    # **Adding Legend for all four cases**
     legend_handles = [
         plt.scatter([], [], color="#28a828", marker="^", s=80,edgecolors="black", label=f"{legend_labels[0]} - Correct"),
         plt.scatter([], [], color="#00FF00", marker="o", s=160,edgecolors="black", label=f"{legend_labels[1]} - Correct"),
@@ -231,12 +231,12 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     plt.plot(fpr, tpr, color='b', label=f"ROC Curve (AUC = {roc_auc:.3f})")
 
     # Plot the diagonal (random chance)
-    plt.plot([0, 1], [0, 1], linestyle="--", color="gray", label="Dummy Model (Random Guess)")
+    plt.plot([0, 1], [0, 1], linestyle="--", color="gray", label="Random")
 
     plt.xlabel("False Positive Rate")
     plt.ylabel("True Positive Rate")
-    plt.title(title)
-    plt.legend(loc="lower right")
+    #plt.title(title)
+    #plt.legend(loc="lower right")
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
