@@ -10,7 +10,7 @@ DATA_DIR = os.path.join(os.path.dirname(__file__), "data") # finds the directory
 DATA_PATH = {
             "BIO03": os.path.join(DATA_DIR, "BIO03_clean_data.xlsx"),
             "BIO02": os.path.join(DATA_DIR, "BIO02_clean_data.xlsx"),
-            "BIO02_EXP06": os.path.join(DATA_DIR, "BIO02_EXP06_clean_data.xlsx"),
+            "EXP06_07": os.path.join(DATA_DIR, "BIO02_EXP06_07_clean_data.xlsx"),
             "ML_test": os.path.join(DATA_DIR, "test_dataset.xlsx")
 }
 
