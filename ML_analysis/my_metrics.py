@@ -5,6 +5,7 @@ Contains functions to compute performance metrics for models.
 """
 from sklearn.metrics import  confusion_matrix
 from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score
+from sklearn.metrics import matthews_corrcoef
 import mlflow
 import numpy as np
 from sklearn.metrics import mean_squared_error, accuracy_score
@@ -53,6 +54,7 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
     final_balanced_accuracy = (final_recall + final_precision) / 2
     final_f1 = (2 * final_precision * final_recall) / (final_precision + final_recall) if (final_precision + final_recall) > 0 else 0
     fnr_value, npv_value = compute_fnr_npv(all_y_true, y_test_pred_binary)
+    final_mcc = matthews_corrcoef(all_y_true, y_test_pred_binary)
 
     # Store metrics in a dictionary
     metrics_dict = {
@@ -63,7 +65,8 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
         "Precision": final_precision,
         "NPV": npv_value,
         "FNR": fnr_value,
-        "F1-score": final_f1
+        "F1-score": final_f1,
+        "Math corr coeff (MCC)": final_mcc
     }
     if print_metrics:
         # Print Final Model Performance
