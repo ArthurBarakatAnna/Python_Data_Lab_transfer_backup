@@ -70,7 +70,7 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
     }
     if print_metrics:
         # Print Final Model Performance
-        print("\nFinal Model Performance with Leave-One-Out CV:")
+        print("\nFinal Model Performance:")
         for metric, value in metrics_dict.items():
             print(f"{metric}: {value:.4f}")
 

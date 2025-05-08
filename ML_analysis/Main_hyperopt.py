@@ -26,7 +26,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "EXP06_07"
-selected_model = "XGBoost"
+selected_model = "SVM"
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -45,7 +45,7 @@ nb_PC = min(nb_PC, X_original.shape[1])
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4},
-    "PCA" : {"do_PCA": True,
+    "PCA" : {"do_PCA": False,
              "nb_PC": 7},
     "STAND": {"do_standardize": True},
     "SEED" : seed
@@ -55,9 +55,9 @@ preprocessing_param = {
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size": 0.3,
-    "cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
+    "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4, # will not be used if cv_type = LOO
-    "shuffle":False,
+    "shuffle":True,
     "seed":seed}
 
 # Determine model type for SHAP

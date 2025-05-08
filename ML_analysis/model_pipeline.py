@@ -96,9 +96,9 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
         # Make predictions
         y_pred = make_prediction(model, X_valid, task="classification")
 
-        # Store results
-        all_y_true.append(y_valid[0])
-        all_y_pred.append(y_pred[0])
+        # Store results (flatten any extra dimensions)
+        all_y_true.extend(y_valid.ravel())  # or .tolist()
+        all_y_pred.extend(y_pred.ravel())   # or .tolist()
 
     # Convert predictions to binary based on threshold
     y_pred_binary = [1 if pred >= threshold else 0 for pred in all_y_pred]
