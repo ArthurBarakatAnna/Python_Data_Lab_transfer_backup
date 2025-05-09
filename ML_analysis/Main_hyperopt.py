@@ -47,7 +47,7 @@ nb_PC = min(nb_PC, X_original.shape[1])
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : False,
-              "smote_k_neighbors": 4},
+              "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
              "nb_PC": 7},
     "STAND": {"do_standardize": True},

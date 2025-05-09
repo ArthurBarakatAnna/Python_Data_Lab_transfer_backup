@@ -51,7 +51,7 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
     final_auc = roc_auc_score(all_y_true, all_y_pred)
     final_recall = recall_score(all_y_true, y_test_pred_binary, zero_division=0)
     final_precision = precision_score(all_y_true, y_test_pred_binary, zero_division=0)
-    final_balanced_accuracy = (final_recall + final_precision) / 2
+    final_balanced_accuracy = balanced_accuracy_score(all_y_true, y_test_pred_binary)
     final_f1 = (2 * final_precision * final_recall) / (final_precision + final_recall) if (final_precision + final_recall) > 0 else 0
     fnr_value, npv_value = compute_fnr_npv(all_y_true, y_test_pred_binary)
     final_mcc = matthews_corrcoef(all_y_true, y_test_pred_binary)
@@ -91,7 +91,11 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
 def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_permutation=5000,selected_metric="Accuracy",
                                   task=None,threshold=None):
     """
-    Performs a permutation test to assess whether the model's performance is significantly better than chance.
+    Performs a permutation test by randomly shuffling test labels to assess whether
+    the predictions made by the already trained model on the test set are significantly better than random chance.
+
+    Note: This does not test the significance of the entire training procedure (e.g., hyperparameter optimization),
+    but specifically checks that the test set predictions were not obtained by chance.
 
     Supports both **classification** and **regression** by randomly shuffling the labels and measuring
     the performance distribution.

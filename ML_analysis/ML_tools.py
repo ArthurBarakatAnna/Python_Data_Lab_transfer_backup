@@ -49,7 +49,11 @@ def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_pa
 
         # Apply SMOTE
         if preprocessing_param["SMOTE"]["do_SMOTE"]:
-            X_train, y_train = smote.fit_resample(X_train, y_train)
+            minority_class_count = np.bincount(y_train).min()
+            if minority_class_count > preprocessing_param["SMOTE"]["smote_k_neighbors"]:
+                X_train, y_train = smote.fit_resample(X_train, y_train)
+            else:
+                print("Skipping SMOTE due to insufficient minority samples.")
 
         # Standardization & PCA
         if preprocessing_param["STAND"]["do_standardize"]:
