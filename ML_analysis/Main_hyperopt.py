@@ -43,7 +43,7 @@ nb_PC = 10
 nb_PC = min(nb_PC, X_original.shape[1])
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : False,
+    "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4},
     "PCA" : {"do_PCA": False,
              "nb_PC": 7},
@@ -56,7 +56,7 @@ split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size": 0.3,
     "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
-    "n_folds" : 4, # will not be used if cv_type = LOO
+    "n_folds" : 5, # will not be used if cv_type = LOO
     "shuffle":True,
     "seed":seed}
 
@@ -159,10 +159,10 @@ else:
 
 
 # Leave-One-Out Cross-Validation (LOO-CV)
-total_folds = len(X_train_val)
-loo = LeaveOneOut()
-splits = list(loo.split(X_train_val))
-
+#total_folds = len(X_train_val)
+#loo = LeaveOneOut()
+#splits = list(loo.split(X_train_val))
+splits = get_cv_splits(X= X_train_val,cv_param=split_cv_param)
 # %% RUN HYPEROPT
 trials = Trials()
 best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,seed=seed,task=task,selected_model=selected_model,

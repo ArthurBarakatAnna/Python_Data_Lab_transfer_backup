@@ -32,13 +32,13 @@ def get_train_test_splits(X, y, split_param):
         raise ValueError(f" undefined split type: {split_param['split_type']}")
     return X_train, X_test, y_train, y_test
 
-def get_cv_splits(X, y, cv_param):
+def get_cv_splits(X, y=None, cv_param=None):
     """
     Generate cross-validation splits.
 
     Args:
         X (ndarray): Feature matrix.
-        y (ndarray): Target labels.
+        y (ndarray): Target labels. kfold and loo don't require it, but strat does !
         cv_param (dict): contains information of about type of cv, seed, nb_folds and if you should shuffle before splitting
 
     Returns:
@@ -47,6 +47,8 @@ def get_cv_splits(X, y, cv_param):
     if cv_param["cv_type"] == "LOO":
         cv = LeaveOneOut()
     elif cv_param["cv_type"] == "STRAT":
+        if y is None:
+            raise ValueError("StratifiedKFold requires 'y'. Please provide target labels.")
         cv = StratifiedKFold(n_splits=cv_param["n_folds"],shuffle=cv_param["shuffle"], random_state=cv_param["seed"])
     else:
         cv = KFold(n_splits=cv_param["n_folds"],shuffle=cv_param["shuffle"], random_state=cv_param["seed"])

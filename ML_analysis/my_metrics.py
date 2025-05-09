@@ -4,7 +4,7 @@ my_metrics.py
 Contains functions to compute performance metrics for models.
 """
 from sklearn.metrics import  confusion_matrix
-from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score
+from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score, balanced_accuracy_score
 from sklearn.metrics import matthews_corrcoef
 import mlflow
 import numpy as np
