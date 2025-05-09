@@ -30,7 +30,10 @@ selected_model = "SVM"
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
+# if you need to test the test dataset
+#X_original = X_original[:, 2:];feature_names = feature_names[2:]
 print(f"Starting fold processing at {time.time()}")
+
 # %% SETUP PARAMETERS
 # Set parameters
 seed = 0  # Reproducibility
@@ -43,7 +46,7 @@ nb_PC = 10
 nb_PC = min(nb_PC, X_original.shape[1])
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : True,
+    "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4},
     "PCA" : {"do_PCA": False,
              "nb_PC": 7},
@@ -77,6 +80,8 @@ elif selected_dataset == "BIO03":
     label_name = ["Arrested", "Developped"]
 elif selected_dataset == "EXP06_07":
     label_name = ["Immature", "Mature"]
+elif selected_dataset == "ML_test":
+    label_name = ["Class0", "Class1"]
 
 # Define available models, training functions, and hyperparameter spaces
 models = {
@@ -149,8 +154,7 @@ models = {
 }
 
 
-#X_original, y_original , feature_names = data_loader.load_ML_test_data_from_excel(filename)
-#X_original = X_original[:, 2:];feature_names = feature_names[2:]
+
 # %% DESIGN CV
 if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
