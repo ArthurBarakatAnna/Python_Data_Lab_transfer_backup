@@ -4,11 +4,13 @@ my_metrics.py
 Contains functions to compute performance metrics for models.
 """
 from sklearn.metrics import  confusion_matrix
-from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score, balanced_accuracy_score
+from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score, balanced_accuracy_score,f1_score
 from sklearn.metrics import matthews_corrcoef
 import mlflow
 import numpy as np
 from sklearn.metrics import mean_squared_error, accuracy_score
+
+from ML_analysis.Main_hyperopt import selected_optim_param
 from graphs import *
 
 def compute_fnr_npv(y_true, y_pred):
@@ -28,6 +30,27 @@ def compute_fnr_npv(y_true, y_pred):
     npv = tn / (tn + fn) if (tn + fn) != 0 else 0  # Avoid division by zero
 
     return fnr, npv
+
+def computed_single_classification_metric(y_true,y_pred,threshold = 0.5,selected_optim_param = selected_optim_param):
+
+    y_pred_binary = (y_pred >= threshold).astype(int)
+
+    metrics_dict = {
+        "accuracy": accuracy_score(y_true, y_pred_binary),
+        "balanced_accuracy": balanced_accuracy_score(y_true, y_pred_binary),
+        "roc_auc": roc_auc_score(y_true, y_pred),
+        "recall": recall_score(y_true, y_pred_binary, zero_division=0),
+        "precision": precision_score(y_true, y_pred_binary, zero_division=0),
+        "fnr": (fnr_npv := compute_fnr_npv(y_true, y_pred_binary))[0], # fnr_npv := (walrus operator) is giving the result of the function. then splice [0],[1]
+        "npv": fnr_npv[1],
+        "f1": f1_score(y_true, y_pred_binary, zero_division=0),
+        "mcc": matthews_corrcoef(y_true, y_pred_binary)
+    }
+
+    if selected_optim_param not in metrics_dict:
+        raise ValueError(f"Metric '{selected_optim_param}' is not supported.")
+
+    return metrics_dict[selected_optim_param]
 
 
 def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,print_metrics=False):

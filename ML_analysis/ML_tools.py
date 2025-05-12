@@ -36,7 +36,7 @@ def get_shap_explainer(model, X_train, model_type="tree"):
     #print(shap_values.values)  # Check if all values are ~0
     return explainer, shap_values
 
-def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_param):
+def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_param,selected_optim_param):
     """ Function to optimize hyperparameters using LOO-CV """
 
 
@@ -71,8 +71,9 @@ def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_pa
         # train model and do validation prediction
         y_valid_pred = make_prediction(model, X_valid, task=task)
         if task == "classification":
-            y_valid_pred_binary = [1 if pred >= threshold else 0 for pred in y_valid_pred]
-            scores.append(balanced_accuracy_score(y_valid, y_valid_pred_binary))
+            #y_valid_pred_binary = [1 if pred >= threshold else 0 for pred in y_valid_pred]
+            #scores.append(balanced_accuracy_score(y_valid, y_valid_pred_binary))
+            scores.append(computed_single_classification_metric(y_valid, y_valid_pred, threshold=threshold,selected_optim_param=selected_optim_param))
         else:
             raise ValueError(f"regression metric not defined for hyperopt")
 
