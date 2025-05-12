@@ -10,7 +10,6 @@ import mlflow
 import numpy as np
 from sklearn.metrics import mean_squared_error, accuracy_score
 
-from ML_analysis.Main_hyperopt import selected_optim_param
 from graphs import *
 
 def compute_fnr_npv(y_true, y_pred):
@@ -31,16 +30,28 @@ def compute_fnr_npv(y_true, y_pred):
 
     return fnr, npv
 
-def computed_single_classification_metric(y_true,y_pred,threshold = 0.5,selected_optim_param = selected_optim_param):
+def compute_single_classification_metric(y_true,y_pred,selected_optim_param,threshold = 0.5):
+    """
+    Computes metric performance for a classification model and returns the selected on.
 
+    Args:
+        y_true (array-like): Ground truth labels.
+        y_pred (array-like): Model's probability predictions or continuous outputs.
+        threshold(int): Threshold for classification.
+        selected_optim_param (str): selected optimization parameter.
+
+    Returns:
+        float: the score requested for optimization.
+    """
     y_pred_binary = (y_pred >= threshold).astype(int)
 
+    # instead of if-else logic, go with dict, cleaner
     metrics_dict = {
-        "accuracy": accuracy_score(y_true, y_pred_binary),
-        "balanced_accuracy": balanced_accuracy_score(y_true, y_pred_binary),
-        "roc_auc": roc_auc_score(y_true, y_pred),
-        "recall": recall_score(y_true, y_pred_binary, zero_division=0),
-        "precision": precision_score(y_true, y_pred_binary, zero_division=0),
+        "acc": accuracy_score(y_true, y_pred_binary),
+        "b_acc": balanced_accuracy_score(y_true, y_pred_binary),
+        "auc": roc_auc_score(y_true, y_pred),
+        "sens": recall_score(y_true, y_pred_binary, zero_division=0),
+        "prec": precision_score(y_true, y_pred_binary, zero_division=0),
         "fnr": (fnr_npv := compute_fnr_npv(y_true, y_pred_binary))[0], # fnr_npv := (walrus operator) is giving the result of the function. then splice [0],[1]
         "npv": fnr_npv[1],
         "f1": f1_score(y_true, y_pred_binary, zero_division=0),

@@ -4,7 +4,9 @@ ML_tools.py
 Contains functions using libraries like SHAP, hyperopt to help automatise ML and interpret it
 """
 from model_pipeline import *
-from my_metrics import *
+#from my_metrics import *
+from my_metrics import compute_single_classification_metric
+
 import shap
 from hyperopt import  STATUS_OK
 
@@ -73,7 +75,7 @@ def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_pa
         if task == "classification":
             #y_valid_pred_binary = [1 if pred >= threshold else 0 for pred in y_valid_pred]
             #scores.append(balanced_accuracy_score(y_valid, y_valid_pred_binary))
-            scores.append(computed_single_classification_metric(y_valid, y_valid_pred, threshold=threshold,selected_optim_param=selected_optim_param))
+            scores.append(compute_single_classification_metric(y_valid, y_valid_pred,selected_optim_param=selected_optim_param, threshold=threshold))
         else:
             raise ValueError(f"regression metric not defined for hyperopt")
 

@@ -127,7 +127,7 @@ def train_model(model_name, X_train, y_train, task="classification", model_param
     # Get the model from our modular function
     model = get_model(model_name, task=task, model_params=model_params)
 
-    # Train the model
+    # Train the model on internal loss function
     model.fit(X_train, y_train)
 
     y_train_pred = make_prediction(model, X_train, task=task)
