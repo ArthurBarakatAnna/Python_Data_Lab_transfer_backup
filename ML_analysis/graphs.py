@@ -101,7 +101,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
 
     # Heatmap with per-class normalization
     sns.heatmap(conf_matrix_display, annot=annot_text, fmt="", cmap="Blues", xticklabels=labels, yticklabels=labels,
-                cbar=True, annot_kws={"size": 18, "weight": "bold"}, linecolor="black")
+                cbar=True, annot_kws={"size": 18, "weight": "bold"}, linecolor="black",vmin=0,vmax=1)  # <-- Force color scaling from 0 to 1)
 
     plt.xlabel("Predicted Class")
     plt.ylabel("True Class")

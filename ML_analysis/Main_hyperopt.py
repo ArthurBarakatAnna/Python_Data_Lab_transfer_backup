@@ -26,8 +26,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "EXP06_07"
-selected_model = "SVM"
-selected_optim_param = "mcc" # can be acc,auc,b_acc,sens,prec,f1, mcc
+selected_model = "XGBoost" # choose from: QDA,LDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
+selected_optim_param = "f1" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -47,7 +47,7 @@ nb_PC = 10
 nb_PC = min(nb_PC, X_original.shape[1])
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : False,
+    "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
              "nb_PC": 7},
@@ -144,7 +144,7 @@ models = {
             "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
             "max_depth": hp.choice("max_depth", [3, 5, 7]),
             "gamma": hp.uniform("gamma", 0, 0.5),
-            "threshold": hp.uniform("threshold", 0.1, 0.9)
+            #"threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "KNN": {
@@ -176,7 +176,8 @@ best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,split
 # Extract best kernel as best_params has indexes for hp.choice lists
 best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
-#best_params["threshold"] = 0.5
+# this line is to remove/add if you remove threshold from hyperparam selection
+best_params["threshold"] = 0.5
 # %% MODEL TRAINING WITH CV
 y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param)
 
