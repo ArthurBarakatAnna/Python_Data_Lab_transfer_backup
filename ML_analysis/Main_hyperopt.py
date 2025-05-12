@@ -27,7 +27,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # Load dataset
 selected_dataset = "EXP06_07"
 selected_model = "SVM"
-selected_optim_param = "acc" # can be acc,auc,b_acc,sens,prec,f1, mcc
+selected_optim_param = "mcc" # can be acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)

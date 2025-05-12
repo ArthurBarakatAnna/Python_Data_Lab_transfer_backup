@@ -6,7 +6,7 @@ Contains functions using libraries like SHAP, hyperopt to help automatise ML and
 from model_pipeline import *
 #from my_metrics import *
 from my_metrics import compute_single_classification_metric
-from model_pipeline import compute_single_classification_metric
+from model_pipeline import make_prediction
 import shap
 from hyperopt import  STATUS_OK
 
