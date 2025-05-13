@@ -10,6 +10,7 @@ from my_metrics import *
 from graphs import *
 from ML_tools import *
 from model_pipeline import *
+from feature_distinctiveness_analysis import *
 import matplotlib.pyplot as plt
 import os
 from sklearn.metrics import  confusion_matrix
@@ -27,7 +28,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # Load dataset
 selected_dataset = "EXP06_07"
 selected_model = "XGBoost" # choose from: QDA,LDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
-selected_optim_param = "f1" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
+selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -47,7 +48,7 @@ nb_PC = 10
 nb_PC = min(nb_PC, X_original.shape[1])
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : True,
+    "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
              "nb_PC": 7},
@@ -144,7 +145,7 @@ models = {
             "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
             "max_depth": hp.choice("max_depth", [3, 5, 7]),
             "gamma": hp.uniform("gamma", 0, 0.5),
-            #"threshold": hp.uniform("threshold", 0.1, 0.9)
+            "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "KNN": {
@@ -155,6 +156,10 @@ models = {
 }
 
 
+# %% check feature-label relationship
+corr = computed_biserial_correlation(X_original,y_original,feature_names)
+plot_UMAP(X_original,y_original,label_name)
+plot_PCA(X_original,y_original,label_name)
 
 # %% DESIGN CV
 if split_cv_param.get("split_type") is not None:
@@ -177,7 +182,7 @@ best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,split
 best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
 # this line is to remove/add if you remove threshold from hyperparam selection
-best_params["threshold"] = 0.5
+#best_params["threshold"] = 0.5
 # %% MODEL TRAINING WITH CV
 y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param)
 
@@ -195,21 +200,21 @@ save_name = generate_save_name(selected_dataset, selected_model, best_params)
 
 
 # Display and save Final Confusion Matrix
-plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
+plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix On Train+Validation Set Using ({selected_model})",
                              save_path=f"results/confusion_matrix_{save_name}.png",save_plot=save_plot)
 
 if preprocessing_param["PCA"]["do_PCA"] == True:
     # Plot the feature loadings on the PC
     plot_pca_feature_matrix(X_train_val, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names,
-                            title=f" PC Loadings Heatmap ({selected_model})",
+                            title=f" PC Loadings Heatmap On Train+Validation Set Using ({selected_model})",
                             save_path=f"results/PC_loadings_heatmap{save_name}.png", save_plot=save_plot)
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
-plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution Train Validation Set ({selected_model})",
+plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution On Train Validation Set Using ({selected_model})",
                              save_path=f"results/prediction_distribution_train_val_set{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 # Plot and save Final ROC Curve
-plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve ({selected_model})",
+plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve On Train+Validation Set Using ({selected_model})",
                             save_path=f"results/roc_curve_{save_name}.png",save_plot=save_plot)
 
 # %% DISPLAY AND COMPUTE SHAP PLOTS
@@ -237,10 +242,8 @@ _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_typ
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
-plot_classification_results(X_train, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
+plot_classification_results(X_train, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution On Train+Validation Set Using ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
-
-
 
 # %% COMPUTE FINAL TEST RESULTS
 if split_cv_param.get("split_type") is not None:
@@ -249,9 +252,17 @@ if split_cv_param.get("split_type") is not None:
     # Convert predictions to binary based on threshold
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
 
-    plot_classification_results(X_test, y_test_true, y_test_pred_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
+    plot_classification_results(X_test, y_test_true, y_test_pred_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution On Test Set Using ({selected_model})",
                              save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+    # Compute final confusion matrix using all predictions
+    test_conf_matrix = confusion_matrix(y_test_true, y_test_pred_binary, labels=[0, 1])
 
+    # Display and save Test Confusion Matrix
+    plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix On Test Set Using ({selected_model})",
+                          save_path=f"results/confusion_matrix_test_{save_name}.png", save_plot=save_plot)
+    # Plot and save Final ROC Curve
+    plot_final_roc_curve(y_test_true, y_test_pred, title=f" ROC Curve On Test Set Using ({selected_model})",
+                         save_path=f"results/roc_curve_test_{save_name}.png", save_plot=save_plot)
 # %% TIME BEFORE PLOT CLOSE
 # Keep plots open for a time in seconds
 plt.pause(180)

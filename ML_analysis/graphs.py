@@ -7,13 +7,14 @@ import numpy as np
 import os
 import shap
 import matplotlib.pyplot as plt
+import umap.umap_ as umap
 
 plt.rcParams.update({
     'font.family': 'Calibri',
-    'font.size': 32,#16,           # Default font size for everything
-    'axes.labelsize': 36,#18,      # Font size for x and y labels
-    'xtick.labelsize': 32,#18,     # Font size for x tick labels
-    'ytick.labelsize': 32,#18,     # Font size for y tick labels
+    'font.size': 16,#16,           # Default font size for everything
+    'axes.labelsize': 18,#18,      # Font size for x and y labels
+    'xtick.labelsize': 18,#18,     # Font size for x tick labels
+    'ytick.labelsize': 18,#18,     # Font size for y tick labels
     'legend.fontsize': 16,     # Font size for legend
     'axes.titlesize': 16       # Font size for plot titles
 })
@@ -542,3 +543,56 @@ def plot_permutation_results(score_rand, true_score, task,title="Permutation_tes
     plt.show(block=False)
 
 
+def plot_PCA(X,y,label_name):
+    """
+    Plot PCA, projecting to 2D or 3D. which is a projecting in a space to maximise variance
+
+    Args:
+        X (ndarray): dataset of features
+        y (ndarray): dataset of labels
+        label_name (ndarray of str): Name of labels
+    """
+    # Apply PCA
+    pca = PCA(n_components=X.shape[1])
+    X_PCA = pca.fit_transform(X)
+
+    # Plot the UMAP results
+    plt.figure(figsize=(8, 6))
+    for class_val in [0,1]:
+        scatter = plt.scatter(X_PCA[y==class_val, 0], X_PCA[y==class_val, 1],label = label_name[class_val], s=30, alpha=0.8)
+    plt.title('PCA Data Projection')
+    plt.xlabel('PC 1')
+    plt.ylabel('PC 2')
+    #plt.colorbar(scatter, label='Class')
+    #plt.tight_layout()
+    plt.legend(loc="upper right") # but has to be defined in scatter, otherwise doesn't work
+    plt.grid(True, linestyle='dotted', alpha=0.6)
+    plt.show(block=False)
+
+def plot_UMAP(X, y, label_name):
+    """
+    Plot UMAP, projecting to 2D or 3D. which is a combination of KNN locally and graph node systems.
+
+    Args:
+        X (ndarray): dataset of features
+        y (ndarray): dataset of labels
+        label_name (ndarray of str): Name of labels
+    """
+
+    # Apply UMAP
+    reducer = umap.UMAP(random_state=42, n_neighbors=15, min_dist=0.1, metric='correlation')
+    X_umap = reducer.fit_transform(X)
+
+    # Plot the UMAP results
+    plt.figure(figsize=(8, 6))
+    for class_val in [0, 1]:
+        scatter = plt.scatter(X_umap[y == class_val, 0], X_umap[y == class_val, 1], label=label_name[class_val],
+                                cmap='Spectral', s=30, alpha=0.8)
+    plt.title('UMAP Data Projection')
+    plt.xlabel('UMAP Dim 1')
+    plt.ylabel('UMAP Dim 2')
+    #plt.colorbar(scatter, label='Class')
+    # plt.tight_layout()
+    plt.legend(loc="upper right")  # but has to be defined in scatter, otherwise doesn't work
+    plt.grid(True, linestyle='dotted', alpha=0.6)
+    plt.show(block=False)
