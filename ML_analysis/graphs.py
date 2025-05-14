@@ -56,6 +56,7 @@ def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pre
     ax.set_ylabel("Principal Component 2")
     ax.set_title(f"Fold {fold+1}")
     ax.legend()
+    plt.tight_layout()
 
     plt.show()  # Show each plot separately
 
@@ -109,7 +110,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.title(title)
     plt.xticks(fontsize=16)
     plt.yticks(fontsize=16)
-
+    plt.tight_layout()
     # Ensure the save directory exists
     base_dir = "results"
     sub_dir = "Classification_plots"
@@ -207,7 +208,7 @@ def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_n
     # Final plot adjustments
     ax.set_title(title)
     plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
-
+    plt.tight_layout()
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")  # ✅ High-resolution save
 
@@ -238,7 +239,7 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     plt.ylabel("True Positive Rate")
     plt.title(title)
     #plt.legend(loc="lower right")
-
+    plt.tight_layout()
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
     sub_dir = "ROC_plots"  # New subdirectory
@@ -279,7 +280,7 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
     plt.xticks(fontsize=18)
     plt.yticks(fontsize=18)
     plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=18)
-
+    plt.tight_layout()
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
@@ -322,7 +323,7 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
     plt.xticks(fontsize=18)
     plt.yticks(fontsize=18)
     plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=18)
-
+    plt.tight_layout()
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
@@ -359,7 +360,7 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
     plt.xticks(fontsize=16)
     plt.yticks(fontsize=16)
     plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
-
+    plt.tight_layout()
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
@@ -399,8 +400,9 @@ def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, 
     plt.xlabel("SHAP Value", fontsize=16)
     plt.xticks(fontsize=16)
     plt.yticks(fontsize=16)
-    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
 
+    plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
+    plt.tight_layout()
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
@@ -436,6 +438,7 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     plt.ylabel("Principal Components")
 
     ax.set_xticklabels(ax.get_xticklabels(), rotation=25, ha="right")
+    plt.tight_layout()
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
@@ -449,66 +452,6 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
-
-def plot_pca_feature_matrix_imshow(X, n_components=None, feature_names=None, title="PC loadings heatmap",
-                            save_path="results/PC_loadings_heatmap.png", save_plot=False):
-
-    # Perform PCA
-    pca = PCA(n_components=n_components)
-    pca_components = pca.fit(X).components_
-
-    num_pcs, num_features = pca_components.shape
-
-    if feature_names is None:
-        feature_names = [f"Feature {i + 1}" for i in range(num_features)]
-
-    df_pca = pd.DataFrame(pca_components, index=[f"PC{i + 1}" for i in range(num_pcs)], columns=feature_names)
-
-    # Normalize values and compute alpha transparency
-    data = df_pca.values
-    norm_data = (data - data.min()) / (data.max() - data.min()) if data.max() != data.min() else np.zeros_like(data)
-    alpha_values = np.abs(data) / np.max(np.abs(data)) if np.max(np.abs(data)) != 0 else np.zeros_like(data)
-
-    cmap = plt.get_cmap("coolwarm")
-    rgba = cmap(norm_data)
-    rgba[..., -1] = alpha_values
-
-    # Plot with wider aspect ratio for rectangular cells
-    fig, ax = plt.subplots(figsize=(20, 4))  # Wider figure
-    ax.imshow(rgba, aspect='auto')  # Set aspect to 'auto' for flexibility
-
-    # Draw white borders and text
-    for i in range(data.shape[0]):
-        for j in range(data.shape[1]):
-            rect = plt.Rectangle((j - 0.5, i - 0.5), 1, 1,
-                                 edgecolor='white', facecolor='none', linewidth=0.5)
-            ax.add_patch(rect)
-            ax.text(j, i, f"{data[i, j]:.2f}", ha='center', va='center', color='black', fontsize=13)
-
-    ax.set_xticks(np.arange(num_features))
-    ax.set_yticks(np.arange(num_pcs))
-    ax.set_xticklabels(feature_names, rotation=25, ha="right")
-    ax.set_yticklabels([f"PC{i + 1}" for i in range(num_pcs)])
-    ax.set_xlim(-0.5, num_features - 0.5)
-    ax.set_ylim(num_pcs - 0.5, -0.5)
-    ax.set_title(title)
-    ax.set_xlabel("Features")
-    ax.set_ylabel("Principal Components")
-    ax.grid(False)
-    ax.tick_params(which='both', bottom=False, left=False)
-
-    # Save logic
-    base_dir = "results"
-    sub_dir = "PCA_plots"
-    plot_save_dir = os.path.join(base_dir, sub_dir)
-    os.makedirs(plot_save_dir, exist_ok=True)
-    file_name = os.path.basename(save_path)
-    save_path = os.path.join(plot_save_dir, file_name)
-
-    if save_plot:
-        plt.savefig(save_path, dpi=600, bbox_inches="tight")
-    plt.show(block=False)
-
 
 
 def plot_permutation_results(score_rand, true_score, task,title="Permutation_test",
@@ -536,6 +479,7 @@ def plot_permutation_results(score_rand, true_score, task,title="Permutation_tes
     plt.axvline(true_score, color='r', linestyle='solid', linewidth=3, label='True Score')
     plt.axvline(limit2, color='black', linestyle='--', linewidth=2, label='95th Percentile')
     plt.legend()
+    plt.tight_layout()
     plt.title(title)
     plt.grid(True, linestyle='dotted', alpha=0.6)
     if save_plot:
@@ -563,8 +507,7 @@ def plot_PCA(X,y,label_name):
     plt.title('PCA Data Projection')
     plt.xlabel('PC 1')
     plt.ylabel('PC 2')
-    #plt.colorbar(scatter, label='Class')
-    #plt.tight_layout()
+    plt.tight_layout()
     plt.legend(loc="upper right") # but has to be defined in scatter, otherwise doesn't work
     plt.grid(True, linestyle='dotted', alpha=0.6)
     plt.show(block=False)
@@ -591,8 +534,53 @@ def plot_UMAP(X, y, label_name):
     plt.title('UMAP Data Projection')
     plt.xlabel('UMAP Dim 1')
     plt.ylabel('UMAP Dim 2')
-    #plt.colorbar(scatter, label='Class')
-    # plt.tight_layout()
+    plt.tight_layout()
+
     plt.legend(loc="upper right")  # but has to be defined in scatter, otherwise doesn't work
     plt.grid(True, linestyle='dotted', alpha=0.6)
+    plt.show(block=False)
+
+def plot_feature_correlation_matrix(X, feature_names=None, title="Feature Correlation Matrix",
+                                    save_path="results/feature_correlation_matrix.png", save_plot=False):
+    """
+    Plot a heatmap of pairwise feature correlations.
+
+    Args:
+        X (ndarray): 2D array of shape (n_samples, n_features)
+        feature_names (list): List of feature names
+        title (str): Title of the plot
+        save_path (str): Path to save the plot
+        save_plot (bool): Whether to save the plot
+    """
+
+    # Compute correlation matrix
+    corr_matrix = np.corrcoef(X.T)  # X: [samples x features] → transpose for feature-wise correlation
+
+    num_features = corr_matrix.shape[0]
+    if feature_names is None:
+        feature_names = [f"Feature {i + 1}" for i in range(num_features)]
+
+    # Convert to DataFrame for seaborn heatmap
+    df_corr = pd.DataFrame(corr_matrix, index=feature_names, columns=feature_names)
+
+    plt.figure(figsize=(16, 10))
+    ax = sns.heatmap(df_corr, annot=True, cmap="coolwarm", center=0, fmt=".2f",
+                     annot_kws={"size": 11}, linewidths=0.5, cbar=True)
+    plt.title(title)
+    plt.xlabel("Features")
+    plt.ylabel("Features")
+    plt.tight_layout()
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=25, ha="right")
+    ax.set_yticklabels(ax.get_yticklabels(), rotation=0)
+
+    # Save setup
+    base_dir = "results"
+    sub_dir = "Correlation_plots"
+    plot_save_dir = os.path.join(base_dir, sub_dir)
+    os.makedirs(plot_save_dir, exist_ok=True)
+    file_name = os.path.basename(save_path)
+    save_path = os.path.join(plot_save_dir, file_name)
+
+    if save_plot:
+        plt.savefig(save_path, dpi=900, bbox_inches="tight")
     plt.show(block=False)

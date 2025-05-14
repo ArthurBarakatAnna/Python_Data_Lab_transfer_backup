@@ -4,7 +4,7 @@ feature_distinctiveness_analysis.py
 Contains functions to compute how the label matches the feature, can also be used for feature extraction
 """
 from scipy.stats import pointbiserialr
-
+import numpy as np
 
 def computed_biserial_correlation(X,y,feature_names):
     """
@@ -23,5 +23,7 @@ def computed_biserial_correlation(X,y,feature_names):
     for col,feature_name in enumerate(feature_names):
         corr,p = pointbiserialr(X[:,col],y)
         corr_per_feat.append(corr)
-        print(f"{feature_name}: corr = {corr:.4f}")
+    corr_per_feat = np.array(corr_per_feat)
+    sorted_idx  = np.argsort(np.abs(corr_per_feat))[::-1]
+    for sorted_idx_i in sorted_idx: print(f"{feature_names[sorted_idx_i]}: corr = {corr_per_feat[sorted_idx_i]:.4f}")
     return corr_per_feat

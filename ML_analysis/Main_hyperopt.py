@@ -27,8 +27,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "EXP06_07"
-selected_model = "AdaBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
-selected_optim_param = "auc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
+selected_model = "QDA" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
+selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -158,9 +158,9 @@ models = {
 
 # %% check feature-label relationship
 corr = computed_biserial_correlation(X_original,y_original,feature_names)
-plot_UMAP(X_original,y_original,label_name)
-plot_PCA(X_original,y_original,label_name)
-
+plot_UMAP(X_original,y_original,label_name, save_plot=save_plot)
+plot_PCA(X_original,y_original,label_name, save_plot=save_plot)
+plot_feature_correlation_matrix(X_original, feature_names=feature_names, save_plot=save_plot)
 # %% DESIGN CV
 if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
