@@ -15,7 +15,7 @@ def print_acc_score(y,y_pred,threshold):
     train_accuracy = accuracy_score(y, y_pred_binary)
     print(f"Training Accuracy: {train_accuracy:.4f}")
 
-def generate_save_name(selected_dataset, selected_model=None, best_params=None, max_length=200):
+def generate_save_name(selected_dataset, selected_model=None, best_params=None,target_optimizer=None, max_length=200):
     """
     Generates a filename-friendly string from selected dataset, model, and best hyperparameters.
 
@@ -42,8 +42,10 @@ def generate_save_name(selected_dataset, selected_model=None, best_params=None, 
         params_str = params_str.replace(" ", "_").replace("{", "").replace("}", "").replace(":", "").replace(",", "_")
 
         # Create a valid filename
-        save_name = f"{selected_dataset}_{selected_model}_hyperparam_{params_str}"
-
+        if target_optimizer is not None:
+            save_name = f"{selected_dataset}_{selected_model}_{target_optimizer}_hyperparam_{params_str}"
+        else:
+            save_name = f"{selected_dataset}_{selected_model}_hyperparam_{params_str}"
         # Ensure filename does not exceed the length limit (Windows has a 255 character limit)
         if len(save_name) > max_length:
             save_name = save_name[:max_length]  # Truncate if too long
