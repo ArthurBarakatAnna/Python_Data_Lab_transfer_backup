@@ -516,7 +516,7 @@ def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC.png", save_plot 
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
-def plot_UMAP(X, y, label_name,save_path="results/UMAP.png", save_plot = False):
+def plot_UMAP(X, y,label_name,seed=42,save_path="results/UMAP.png", save_plot = False):
     """
     Plot UMAP, projecting to 2D or 3D. which is a combination of KNN locally and graph node systems.
 
@@ -529,7 +529,7 @@ def plot_UMAP(X, y, label_name,save_path="results/UMAP.png", save_plot = False):
     """
 
     # Apply UMAP
-    reducer = umap.UMAP(random_state=42, n_neighbors=15, min_dist=0.1, metric='correlation')
+    reducer = umap.UMAP(random_state=seed, n_neighbors=15, min_dist=0.1, metric='correlation')
     X_umap = reducer.fit_transform(X)
 
     # Plot the UMAP results
@@ -548,7 +548,7 @@ def plot_UMAP(X, y, label_name,save_path="results/UMAP.png", save_plot = False):
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
-def plot_feature_correlation_matrix(X, feature_names=None, title="Feature Correlation Matrix",
+def plot_feature_autocorr_matrix(X, feature_names=None, title="Feature Correlation Matrix",
                                     save_path="results/feature_autocorr_matrix.png", save_plot=False):
     """
     Plot a heatmap of pairwise feature correlations.

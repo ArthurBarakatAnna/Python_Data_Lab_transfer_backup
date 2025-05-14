@@ -15,7 +15,7 @@ def print_acc_score(y,y_pred,threshold):
     train_accuracy = accuracy_score(y, y_pred_binary)
     print(f"Training Accuracy: {train_accuracy:.4f}")
 
-def generate_save_name(selected_dataset, selected_model, best_params=None, max_length=200):
+def generate_save_name(selected_dataset, selected_model=None, best_params=None, max_length=200):
     """
     Generates a filename-friendly string from selected dataset, model, and best hyperparameters.
 
@@ -28,7 +28,7 @@ def generate_save_name(selected_dataset, selected_model, best_params=None, max_l
     Returns:
         str: A cleaned filename string.
     """
-    if best_params is None:
+    if best_params is None and selected_model is None:
         # Create a valid filename
         save_name = f"{selected_dataset}"
     else:
