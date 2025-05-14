@@ -161,9 +161,9 @@ corr = computed_biserial_correlation(X_original,y_original,feature_names)
 # do a feature name
 save_name = generate_save_name(selected_dataset)
 
-plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_{save_name}.png", save_plot=save_plot)
-plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_{save_name}.png", save_plot=save_plot)
-plot_feature_autocorr_matrix(X_original, feature_names=feature_names, save_plot=save_plot)
+plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
+plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
 # %% DESIGN CV
 if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)

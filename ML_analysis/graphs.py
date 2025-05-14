@@ -442,7 +442,7 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
 
     # change the name to add a specific directory
     base_dir = "results"  # Base directory
-    sub_dir = "PCA_plots"  # New subdirectory
+    sub_dir = "Dimension_reduction_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
     file_name = os.path.basename(save_path)  # Extract filename
@@ -487,7 +487,7 @@ def plot_permutation_results(score_rand, true_score, task,title="Permutation_tes
     plt.show(block=False)
 
 
-def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC.png", save_plot = False):
+def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC_full_data.png", save_plot = False):
     """
     Plot PCA, projecting to 2D or 3D. which is a projecting in a space to maximise variance
 
@@ -512,6 +512,15 @@ def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC.png", save_plot 
     plt.tight_layout()
     plt.legend(loc="upper right") # but has to be defined in scatter, otherwise doesn't work
     plt.grid(True, linestyle='dotted', alpha=0.6)
+
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "Dimension_reduction_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
@@ -544,11 +553,20 @@ def plot_UMAP(X, y,label_name,seed=42,save_path="results/UMAP.png", save_plot = 
 
     plt.legend(loc="upper right")  # but has to be defined in scatter, otherwise doesn't work
     plt.grid(True, linestyle='dotted', alpha=0.6)
+
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "Dimension_reduction_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
-def plot_feature_autocorr_matrix(X, feature_names=None, title="Feature Correlation Matrix",
+def plot_feature_autocorr_matrix(X, feature_names=None, title="Autocorrelation Matrix",
                                     save_path="results/feature_autocorr_matrix.png", save_plot=False):
     """
     Plot a heatmap of pairwise feature correlations.
@@ -588,6 +606,14 @@ def plot_feature_autocorr_matrix(X, feature_names=None, title="Feature Correlati
     os.makedirs(plot_save_dir, exist_ok=True)
     file_name = os.path.basename(save_path)
     save_path = os.path.join(plot_save_dir, file_name)
+
+    # change the name to add a specific directory
+    base_dir = "results"  # Base directory
+    sub_dir = "Correlation_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
 
     if save_plot:
         plt.savefig(save_path, dpi=900, bbox_inches="tight")
