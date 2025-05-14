@@ -158,8 +158,11 @@ models = {
 
 # %% check feature-label relationship
 corr = computed_biserial_correlation(X_original,y_original,feature_names)
-plot_UMAP(X_original,y_original,label_name, save_plot=save_plot)
-plot_PCA(X_original,y_original,label_name, save_plot=save_plot)
+# do a feature name
+save_name = generate_save_name(selected_dataset)
+
+plot_UMAP(X_original,y_original,label_name,save_path=f"results/UMAP_{save_name}.png", save_plot=save_plot)
+plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_{save_name}.png", save_plot=save_plot)
 plot_feature_correlation_matrix(X_original, feature_names=feature_names, save_plot=save_plot)
 # %% DESIGN CV
 if split_cv_param.get("split_type") is not None:

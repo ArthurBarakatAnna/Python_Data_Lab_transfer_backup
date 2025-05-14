@@ -15,7 +15,7 @@ def print_acc_score(y,y_pred,threshold):
     train_accuracy = accuracy_score(y, y_pred_binary)
     print(f"Training Accuracy: {train_accuracy:.4f}")
 
-def generate_save_name(selected_dataset, selected_model, best_params, max_length=200):
+def generate_save_name(selected_dataset, selected_model, best_params=None, max_length=200):
     """
     Generates a filename-friendly string from selected dataset, model, and best hyperparameters.
 
@@ -28,23 +28,27 @@ def generate_save_name(selected_dataset, selected_model, best_params, max_length
     Returns:
         str: A cleaned filename string.
     """
-    # Filter only numerical and string hyperparameters
-    filtered_params = {k: v for k, v in best_params.items() if isinstance(v, (int, float, str))}
+    if best_params is None:
+        # Create a valid filename
+        save_name = f"{selected_dataset}"
+    else:
+        # Filter only numerical and string hyperparameters
+        filtered_params = {k: v for k, v in best_params.items() if isinstance(v, (int, float, str))}
 
-    # Convert dictionary to a string-friendly format
-    params_str = "_".join(f"{key}_{value}" for key, value in filtered_params.items())
+        # Convert dictionary to a string-friendly format
+        params_str = "_".join(f"{key}_{value}" for key, value in filtered_params.items())
 
-    # Ensure the filename has no spaces or special characters
-    params_str = params_str.replace(" ", "_").replace("{", "").replace("}", "").replace(":", "").replace(",", "_")
+        # Ensure the filename has no spaces or special characters
+        params_str = params_str.replace(" ", "_").replace("{", "").replace("}", "").replace(":", "").replace(",", "_")
 
-    # Create a valid filename
-    save_name = f"{selected_dataset}_{selected_model}_hyperparam_{params_str}"
+        # Create a valid filename
+        save_name = f"{selected_dataset}_{selected_model}_hyperparam_{params_str}"
 
-    # Ensure filename does not exceed the length limit (Windows has a 255 character limit)
-    if len(save_name) > max_length:
-        save_name = save_name[:max_length]  # Truncate if too long
+        # Ensure filename does not exceed the length limit (Windows has a 255 character limit)
+        if len(save_name) > max_length:
+            save_name = save_name[:max_length]  # Truncate if too long
 
-    print("Final Save Name:", save_name)
+        print("Final Save Name:", save_name)
 
     return save_name
 

@@ -487,7 +487,7 @@ def plot_permutation_results(score_rand, true_score, task,title="Permutation_tes
     plt.show(block=False)
 
 
-def plot_PCA(X,y,label_name):
+def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC.png", save_plot = False):
     """
     Plot PCA, projecting to 2D or 3D. which is a projecting in a space to maximise variance
 
@@ -495,6 +495,8 @@ def plot_PCA(X,y,label_name):
         X (ndarray): dataset of features
         y (ndarray): dataset of labels
         label_name (ndarray of str): Name of labels
+        save_path (str): Path to save the plot and it's name
+        save_plot (bool): Whether to save the plot.
     """
     # Apply PCA
     pca = PCA(n_components=X.shape[1])
@@ -510,9 +512,11 @@ def plot_PCA(X,y,label_name):
     plt.tight_layout()
     plt.legend(loc="upper right") # but has to be defined in scatter, otherwise doesn't work
     plt.grid(True, linestyle='dotted', alpha=0.6)
+    if save_plot:
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
-def plot_UMAP(X, y, label_name):
+def plot_UMAP(X, y, label_name,save_path="results/UMAP.png", save_plot = False):
     """
     Plot UMAP, projecting to 2D or 3D. which is a combination of KNN locally and graph node systems.
 
@@ -520,6 +524,8 @@ def plot_UMAP(X, y, label_name):
         X (ndarray): dataset of features
         y (ndarray): dataset of labels
         label_name (ndarray of str): Name of labels
+        save_path (str): Path to save the plot and it's name
+        save_plot (bool): Whether to save the plot.
     """
 
     # Apply UMAP
@@ -538,10 +544,12 @@ def plot_UMAP(X, y, label_name):
 
     plt.legend(loc="upper right")  # but has to be defined in scatter, otherwise doesn't work
     plt.grid(True, linestyle='dotted', alpha=0.6)
+    if save_plot:
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
 def plot_feature_correlation_matrix(X, feature_names=None, title="Feature Correlation Matrix",
-                                    save_path="results/feature_correlation_matrix.png", save_plot=False):
+                                    save_path="results/feature_autocorr_matrix.png", save_plot=False):
     """
     Plot a heatmap of pairwise feature correlations.
 
