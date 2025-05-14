@@ -16,7 +16,7 @@ plt.rcParams.update({
     'xtick.labelsize': 18,#18,     # Font size for x tick labels
     'ytick.labelsize': 18,#18,     # Font size for y tick labels
     'legend.fontsize': 16,     # Font size for legend
-    'axes.titlesize': 16       # Font size for plot titles
+    'axes.titlesize': 14       # Font size for plot titles
 })
 
 
@@ -236,7 +236,7 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
 
     plt.xlabel("False Positive Rate")
     plt.ylabel("True Positive Rate")
-    #plt.title(title)
+    plt.title(title)
     #plt.legend(loc="lower right")
 
     # change the name to add a specific directory
