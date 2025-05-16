@@ -300,7 +300,7 @@ if split_cv_param.get("split_type") is not None:
     test_conf_matrix = confusion_matrix(y_test_true, y_test_pred_binary, labels=[0, 1])
 
     # Display and save Test Confusion Matrix
-    plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix On Test Set Using {selected_model}",
+    plot_confusion_matrix(test_conf_matrix, labels=label_name, title=f" Confusion Matrix On Test Set Using {selected_model}",
                           save_path=f"results/confusion_matrix_test_{save_name}.png", save_plot=save_plot)
     # Plot and save Final ROC Curve
     plot_final_roc_curve(y_test_true, y_test_pred, title=f" ROC Curve On Test Set Using {selected_model}",
