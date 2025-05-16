@@ -5,6 +5,7 @@ Contain functions to create new feature based on our current features.
 """
 from gplearn.genetic import SymbolicTransformer
 import numpy as np
+from itertools import combinations
 
 def classic_feature_engineering(X,feature_names,feature_eng_param):
     """
@@ -23,6 +24,7 @@ def classic_feature_engineering(X,feature_names,feature_eng_param):
     eng_features = []
     eng_feature_names = []
 
+    # first run the classical version with mono feature
     for func in feature_eng_param["classic"]["function_set"]:
         for i, name in enumerate(feature_names):
             col = X[:, i]
@@ -54,6 +56,34 @@ def classic_feature_engineering(X,feature_names,feature_eng_param):
                 fname = f'exp({name})'
             else:
                 raise ValueError(f"Unsupported function: {func}")
+
+            eng_features.append(transformed)
+            eng_feature_names.append(fname)
+    # then compute the relationship between two features
+    from itertools import permutations
+
+    # Pairwise combinations
+    for func in feature_eng_param["classic"]["function_set_pairs"]:
+        for i, j in combinations(range(X.shape[1]), 2):  # ordered pairs, i ≠ j
+            col1 = X[:, i]
+            col2 = X[:, j]
+            name1 = feature_names[i]
+            name2 = feature_names[j]
+
+            if func == 'mul':
+                transformed = col1 * col2
+                fname = f'({name1}*{name2})'
+            elif func == 'ratio':
+                transformed = col1 / (col2 + 1e-8)
+                fname = f'({name1}/{name2})'
+            elif func == 'diff':
+                transformed = col1 - col2
+                fname = f'({name1}-{name2})'
+            elif func == 'sum':
+                transformed = col1 + col2
+                fname = f'({name1}+{name2})'
+            else:
+                raise ValueError(f"Unsupported pair function: {func}")
 
             eng_features.append(transformed)
             eng_feature_names.append(fname)

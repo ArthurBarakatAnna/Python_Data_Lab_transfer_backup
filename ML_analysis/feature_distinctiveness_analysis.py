@@ -26,4 +26,4 @@ def computed_biserial_correlation(X,y,feature_names):
     corr_per_feat = np.array(corr_per_feat)
     sorted_idx  = np.argsort(np.abs(corr_per_feat))[::-1]
     for sorted_idx_i in sorted_idx: print(f"{feature_names[sorted_idx_i]}: corr = {corr_per_feat[sorted_idx_i]:.4f}")
-    return corr_per_feat
+    return corr_per_feat,sorted_idx
