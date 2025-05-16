@@ -64,19 +64,18 @@ feature_eng_param = {
     "do_feat_ENG": True,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 10,  # how many engineered features to keep globally
     "gp": {
-        "do_GP": True,
+        "do_GP": False,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
         "generations": 10,
         "population_size": 10000,
-        "parsimony_coefficient":0.008, #penalize too large feature name with too many effects. bigger is more restrictive
+        "parsimony_coefficient":0.01, #penalize too large feature name with too many effects. bigger is more restrictive
         "metric": "pearson",
         "hall_of_fame": 1000,
         "SEED": seed,
     },
     "classic": {
-        "do_CLASSIC": False,
-        "function_set": ['sqrt', 'polynomial', 'log'],
-        "combinations": "pairwise",  # could be 'pairwise', 'triplets', etc.
+        "do_CLASSIC": True,
+        "function_set": ['log','exp','square','cube', 'abs', 'inv','inv_square'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
     }
 }
 
@@ -195,10 +194,18 @@ else:
 splits = get_cv_splits(X= X_train_val,cv_param=split_cv_param)
 
 # %% FEATURE ENGINEERING
+
 if feature_eng_param.get("do_feat_ENG") is not False:
-    X_eng,eng_feature_names =  gp_feature_engineering(X_original, X_train_val, y_train_val,feature_names, feature_eng_param)
-    X_original = np.hstack([X_original, X_eng])
-    feature_names = feature_names+eng_feature_names
+    if feature_eng_param["gp"].get("do_GP") is True:
+        X_eng,eng_feature_names =  gp_feature_engineering(X_original, X_train_val, y_train_val,feature_names, feature_eng_param)
+        X_original = np.hstack([X_original, X_eng])
+        feature_names = feature_names+eng_feature_names
+    elif feature_eng_param["classic"].get("do_CLASSIC") is True:
+        X_eng,eng_feature_names = classic_feature_engineering(X_original, feature_names, feature_eng_param)
+        X_original = np.hstack([X_original, X_eng])
+        feature_names = feature_names+eng_feature_names
+    else:
+        raise ValueError(f"Unsupported feature engineeering process, not existing yet")
     # Now that we have the full original dataset, we have to redo the CV design
     if split_cv_param.get("split_type") is not None:
         X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
@@ -214,6 +221,11 @@ save_name = generate_save_name(selected_dataset)
 plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
 plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
 plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
+
+# %% KEEP ONLY N FEATURES
+#b_feature
+#X_original = X_original[]
+
 # %% RUN HYPEROPT
 trials = Trials()
 best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,seed=seed,task=task,selected_model=selected_model,

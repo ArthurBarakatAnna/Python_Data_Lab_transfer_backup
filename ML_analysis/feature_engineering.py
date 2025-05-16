@@ -4,8 +4,64 @@ feature_engineering.py
 Contain functions to create new feature based on our current features.
 """
 from gplearn.genetic import SymbolicTransformer
-import re
 import numpy as np
+
+def classic_feature_engineering(X,feature_names,feature_eng_param):
+    """
+        Applies classic math transformations to each feature in X.
+
+        Parameters:
+        - X: ndarray of shape (n_samples, n_features)
+        - feature_names: list of original feature names
+        - function_set: list of string transformations like ['log', 'sqrt', 'square']
+
+        Returns:
+        - X_eng: ndarray of new features (transformed)
+        - eng_feature_names: list of names like 'log(Glucose)', 'sqrt(Creatine)', etc.
+        """
+    X = np.asarray(X)
+    eng_features = []
+    eng_feature_names = []
+
+    for func in feature_eng_param["classic"]["function_set"]:
+        for i, name in enumerate(feature_names):
+            col = X[:, i]
+
+            # Apply transformation with protection
+            if func == 'log':
+                transformed = np.log(np.abs(col) + 1e-8)
+                fname = f'log({name})'
+            elif func == 'sqrt':
+                transformed = np.sqrt(np.abs(col))
+                fname = f'sqrt({name})'
+            elif func == 'square':
+                transformed = np.power(col, 2)
+                fname = f'{name}^2'
+            elif func == 'cube':
+                transformed = np.power(col, 3)
+                fname = f'{name}^3'
+            elif func == 'inv':
+                transformed = 1 / (col + 1e-8)
+                fname = f'1/({name})'
+            elif func == 'inv_square':
+                transformed = 1 / (np.power(col,2) + 1e-8)
+                fname = f'1/({name})'
+            elif func == 'abs':
+                transformed = np.abs(col)
+                fname = f'abs({name})'
+            elif func == 'exp':
+                transformed = np.exp(col)
+                fname = f'exp({name})'
+            else:
+                raise ValueError(f"Unsupported function: {func}")
+
+            eng_features.append(transformed)
+            eng_feature_names.append(fname)
+
+    X_eng = np.column_stack(eng_features)
+
+    return X_eng, eng_feature_names
+
 
 def gp_feature_engineering(X, X_train, y_train, feature_names, feature_eng_param):
     # unfortunately, transformer only looks at regression, so transform y_train into a float and apply it.
