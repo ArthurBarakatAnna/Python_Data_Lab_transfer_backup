@@ -1,6 +1,8 @@
 # %% IMPORT DEPENDENCIES
 import warnings
 
+from ML_analysis import feature_engineering
+
 warnings.filterwarnings("ignore")
 
 from hyperopt import fmin, tpe, hp, Trials, space_eval
@@ -11,6 +13,7 @@ from graphs import *
 from ML_tools import *
 from model_pipeline import *
 from feature_distinctiveness_analysis import *
+from feature_engineering import *
 import matplotlib.pyplot as plt
 import os
 from sklearn.metrics import  confusion_matrix
@@ -56,12 +59,31 @@ preprocessing_param = {
     "SEED" : seed
 }
 
+# creating new features from existing data
+feature_eng_param = {
+    "do_feat_ENG": True,  # clearer name than do_feature_eng
+    "nb_feat_to_keep": 10,  # how many engineered features to keep globally
+    "gp": {
+        "do_GP": True,
+        "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log'],
+        "generations": 20,
+        "population_size": 500,
+        "metric": "log loss",
+        "SEED": seed,
+    },
+    "classic": {
+        "do_CLASSIC": False,
+        "function_set": ['sqrt', 'polynomial', 'log'],
+        "combinations": "pairwise",  # could be 'pairwise', 'triplets', etc.
+    }
+}
+
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size": 0.3,
+    "test_size" : 0.3,
     "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
-    "n_folds" : 5, # will not be used if cv_type = LOO
+    "n_folds" : 4,
     "shuffle":True,
     "seed":seed}
 
@@ -156,14 +178,7 @@ models = {
 }
 
 
-# %% check feature-label relationship and how distinguishable classes are
-corr = computed_biserial_correlation(X_original,y_original,feature_names)
-# do a feature name
-save_name = generate_save_name(selected_dataset)
 
-plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
-plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
-plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
 # %% DESIGN CV
 if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
@@ -176,6 +191,26 @@ else:
 #loo = LeaveOneOut()
 #splits = list(loo.split(X_train_val))
 splits = get_cv_splits(X= X_train_val,cv_param=split_cv_param)
+
+# %% FEATURE ENGINEERING
+if feature_eng_param.get("do_feat_ENG") is not False:
+    X_eng =  gp_feature_engineering(X_original, X_train_val, y_train_val, feature_eng_param)
+    X_augmented = np.hstack([X_original, X_eng])
+    # Now that we have the full original dataset, we have to redo the CV design
+    if split_cv_param.get("split_type") is not None:
+        X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_augmented, y_original, split_cv_param)
+    else:
+        X_train_val = X_augmented; y_train_val = y_original
+    splits = get_cv_splits(X=X_train_val, cv_param=split_cv_param)
+
+# %% check feature-label relationship and how distinguishable classes are
+corr = computed_biserial_correlation(X_original,y_original,feature_names)
+# do a feature name
+save_name = generate_save_name(selected_dataset)
+
+plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
+plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
 # %% RUN HYPEROPT
 trials = Trials()
 best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,seed=seed,task=task,selected_model=selected_model,
