@@ -36,7 +36,7 @@ selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
 # if you need to test the test dataset
-#X_original = X_original[:, 2:];feature_names = feature_names[2:]
+X_original = X_original[:, 2:];feature_names = feature_names[2:]
 print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
@@ -55,7 +55,7 @@ preprocessing_param = {
     "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
-             "nb_PC": 7},
+             "nb_PC": 10},
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
@@ -65,18 +65,18 @@ feature_eng_param = {
     "do_feat_ENG": True,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 10,  # how many engineered features to keep globally
     "gp": {
-        "do_GP": False,
+        "do_GP": True,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
-        "generations": 10,
+        "generations": 20,
         "population_size": 10000,
         "parsimony_coefficient":0.01, #penalize too large feature name with too many effects. bigger is more restrictive
         "metric": "pearson",
-        "hall_of_fame": 1000,
+        "hall_of_fame": 100,
         "SEED": seed,
     },
     "classic": {
-        "do_CLASSIC": True,
-        "function_set": ['log'],#['log','exp','square','cube', 'abs', 'inv','inv_square'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
+        "do_CLASSIC": False,
+        "function_set": ['log'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
         "function_set_pairs": ['mul','ratio','sum','diff']
         }
 }

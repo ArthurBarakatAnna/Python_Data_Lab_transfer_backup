@@ -6,6 +6,7 @@ Contain functions to create new feature based on our current features.
 from gplearn.genetic import SymbolicTransformer
 import numpy as np
 from itertools import combinations
+import re
 
 def classic_feature_engineering(X,feature_names,feature_eng_param):
     """
@@ -144,7 +145,7 @@ def extract_symbolic_feature_names(transformer, feature_names, top_n=10):
     """
 
     def clean_expression(expr, feature_names):
-        import re
+
 
         # Replace variable placeholders with actual names
         expr = re.sub(r'X(\d+)', lambda m: feature_names[int(m.group(1))], expr)
