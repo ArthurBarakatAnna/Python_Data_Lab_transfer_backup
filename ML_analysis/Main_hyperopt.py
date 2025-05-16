@@ -65,10 +65,12 @@ feature_eng_param = {
     "nb_feat_to_keep": 10,  # how many engineered features to keep globally
     "gp": {
         "do_GP": True,
-        "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log'],
-        "generations": 20,
-        "population_size": 500,
-        "metric": "log loss",
+        "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
+        "generations": 10,
+        "population_size": 10000,
+        "parsimony_coefficient":0.008, #penalize too large feature name with too many effects. bigger is more restrictive
+        "metric": "pearson",
+        "hall_of_fame": 1000,
         "SEED": seed,
     },
     "classic": {
@@ -194,13 +196,14 @@ splits = get_cv_splits(X= X_train_val,cv_param=split_cv_param)
 
 # %% FEATURE ENGINEERING
 if feature_eng_param.get("do_feat_ENG") is not False:
-    X_eng =  gp_feature_engineering(X_original, X_train_val, y_train_val, feature_eng_param)
-    X_augmented = np.hstack([X_original, X_eng])
+    X_eng,eng_feature_names =  gp_feature_engineering(X_original, X_train_val, y_train_val,feature_names, feature_eng_param)
+    X_original = np.hstack([X_original, X_eng])
+    feature_names = feature_names+eng_feature_names
     # Now that we have the full original dataset, we have to redo the CV design
     if split_cv_param.get("split_type") is not None:
-        X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_augmented, y_original, split_cv_param)
+        X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
     else:
-        X_train_val = X_augmented; y_train_val = y_original
+        X_train_val = X_original; y_train_val = y_original
     splits = get_cv_splits(X=X_train_val, cv_param=split_cv_param)
 
 # %% check feature-label relationship and how distinguishable classes are
