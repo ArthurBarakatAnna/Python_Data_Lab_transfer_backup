@@ -1,14 +1,20 @@
 " test_preprocessing.py is a unitest of the preprocessing functions "
+import sys
+import os
 import numpy as np
-from ML_analysis.code.preprocessing import preprocess_data
+# Add ml_code folder to sys.path directly
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ml_code")))
+
+# Now import directly
+from preprocessing import preprocess_data
 
 def test_preprocessing_shapes_and_standardization():
     X_train =  np.array([[1,3,4],[2,5,6],[7,5,7]])
-    y_train = np.array([0,1,2])
+    y_train = np.array([0,1,1])
     preprocessing_param = {
-        "SMOTE": {"do_SMOTE" : False,
-              "smote_k_neighbors": 4},
-        "PCA" : {"do_PCA": False,
+        "SMOTE": {"do_SMOTE" : True,
+              "smote_k_neighbors": 2},
+        "PCA" : {"do_PCA": True,
              "nb_PC": 2},
         "STAND": {"do_standardize": True},
         "SEED" : 42
@@ -26,5 +32,12 @@ def test_preprocessing_shapes_and_standardization():
     assert np.allclose(means, 0, atol=1e-6), f"Mean not close to 0: {means}"
     assert np.allclose(stds, 1, atol=1e-6), f"Std not close to 1: {stds}"
 
-    # Test 3: test that PCA reduces dimension
+    # Test 3: test that PCA reduces dimension correctly
     assert np.shape(X_train_out)[1] == preprocessing_param["PCA"]["nb_PC"]
+
+    # Test 4: test that SMOTE increases sample size and keeps balance
+    class_0, class_1 = np.bincount(y_train_out)
+    assert class_0 == class_1
+
+    # Test 5: test that X_test has a correct shape (won't be mean 0 perfectly here)
+    assert X_test_out.shape == X_test.shape
