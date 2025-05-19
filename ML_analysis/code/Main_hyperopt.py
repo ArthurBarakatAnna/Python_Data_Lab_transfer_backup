@@ -1,8 +1,6 @@
 # %% IMPORT DEPENDENCIES
 import warnings
 
-from ML_analysis import feature_engineering
-
 warnings.filterwarnings("ignore")
 
 from hyperopt import fmin, tpe, hp, Trials, space_eval

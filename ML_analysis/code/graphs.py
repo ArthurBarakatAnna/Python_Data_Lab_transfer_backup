@@ -112,7 +112,7 @@ def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Con
     plt.yticks(fontsize=16)
     plt.tight_layout()
     # Ensure the save directory exists
-    base_dir = "results"
+    base_dir = "../results"
     sub_dir = "Classification_plots"
     plot_save_dir = os.path.join(base_dir, sub_dir)
     os.makedirs(plot_save_dir, exist_ok=True)
@@ -196,7 +196,7 @@ def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_n
     ]
     plt.legend(handles=legend_handles, loc="upper right", frameon=True)
     # Create directory if not exists
-    base_dir = "results"
+    base_dir = "../results"
     sub_dir = "Classification_plots"
     plot_save_dir = os.path.join(base_dir, sub_dir)
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -241,7 +241,7 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     #plt.legend(loc="lower right")
     plt.tight_layout()
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "ROC_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -282,7 +282,7 @@ def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_pa
     plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=18)
     plt.tight_layout()
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -325,7 +325,7 @@ def plot_shap_bar(model, X_train, model_type="tree",feat_names= None, save_path=
     plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=18)
     plt.tight_layout()
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -362,7 +362,7 @@ def plot_shap_dependence(model, X_train, feature_idx=0, model_type="tree", save_
     plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
     plt.tight_layout()
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -404,7 +404,7 @@ def plot_shap_decision_for_binary(model, X, model_type="tree", feat_names=None, 
     plt.gca().set_xlabel(plt.gca().get_xlabel(), fontsize=16)
     plt.tight_layout()
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "SHAP_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -441,7 +441,7 @@ def plot_pca_feature_matrix(X, n_components=None, feature_names=None, title="PC 
     plt.tight_layout()
 
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "Dimension_reduction_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -514,7 +514,7 @@ def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC_full_data.png", 
     plt.grid(True, linestyle='dotted', alpha=0.6)
 
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "Dimension_reduction_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -555,7 +555,7 @@ def plot_UMAP(X, y,label_name,seed=42,save_path="results/UMAP.png", save_plot = 
     plt.grid(True, linestyle='dotted', alpha=0.6)
 
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "Dimension_reduction_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
@@ -600,7 +600,7 @@ def plot_feature_autocorr_matrix(X, feature_names=None, title="Autocorrelation M
     ax.set_yticklabels(ax.get_yticklabels(), rotation=0)
 
     # Save setup
-    base_dir = "results"
+    base_dir = "../results"
     sub_dir = "Correlation_plots"
     plot_save_dir = os.path.join(base_dir, sub_dir)
     os.makedirs(plot_save_dir, exist_ok=True)
@@ -608,7 +608,7 @@ def plot_feature_autocorr_matrix(X, feature_names=None, title="Autocorrelation M
     save_path = os.path.join(plot_save_dir, file_name)
 
     # change the name to add a specific directory
-    base_dir = "results"  # Base directory
+    base_dir = "../results"  # Base directory
     sub_dir = "Correlation_plots"  # New subdirectory
     plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
     os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
