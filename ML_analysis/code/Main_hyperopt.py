@@ -34,7 +34,7 @@ selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
 # if you need to test the test dataset
-X_original = X_original[:, 2:];feature_names = feature_names[2:]
+#X_original = X_original[:, 2:];feature_names = feature_names[2:]
 print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
@@ -45,7 +45,7 @@ max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 10
-nb_feat_max = 15;
+nb_feat_max = 15
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 
@@ -53,14 +53,14 @@ preprocessing_param = {
     "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
-             "nb_PC": 10},
+             "nb_PC": nb_PC},
     "STAND": {"do_standardize": True},
     "SEED" : seed
 }
 
 # creating new features from existing data
 feature_eng_param = {
-    "do_feat_ENG": True,  # clearer name than do_feature_eng
+    "do_feat_ENG": False,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 10,  # how many engineered features to keep globally
     "gp": {
         "do_GP": True,
@@ -82,9 +82,9 @@ feature_eng_param = {
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.3,
+    "test_size" : 0.30,
     "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
-    "n_folds" : 4,
+    "n_folds" : 5,
     "shuffle":True,
     "seed":seed}
 
@@ -217,9 +217,9 @@ if feature_eng_param.get("do_feat_ENG") is not False:
 corr,sorted_idx = computed_biserial_correlation(X_original,y_original,feature_names)
 
 #KEEP ONLY N FEATURES, order them first
-X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
+#X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
 # then keep only the first nb_feat_max
-X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
+#X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
 # do a feature name
 save_name = generate_save_name(selected_dataset)
 
