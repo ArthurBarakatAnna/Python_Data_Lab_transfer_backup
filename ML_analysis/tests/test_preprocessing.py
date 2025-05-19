@@ -48,7 +48,9 @@ def test_standardize():
     stds = np.std(X_train_out,axis=0)
     assert np.allclose(means, 0, atol=1e-6), f"Mean not close to 0: {means}"
     assert np.allclose(stds, 1, atol=1e-6), f"Std not close to 1: {stds}"
-
+    # If standardization is off, means/stds should NOT be close to 0/1
+    print(means,np.mean(X_test_out, axis=0))
+    assert not np.allclose(np.mean(X_test_out, axis=0), 0, atol=1e-1)
 
 def test_PCA():
     X_train = np.array([[1, 3, 4], [4, 3, 1], [2, 5, 6], [7, 5, 7], [5, 5, 7], [7, 5, 5],[3, 5, 7]])  # need more data because of SMOTE (can easily give an error)
@@ -68,6 +70,8 @@ def test_PCA():
 
     # Test that PCA reduces dimension correctly
     assert np.shape(X_train_out)[1] == preprocessing_param["PCA"]["nb_PC"]
-
+    # For PCA, test that variance is highest along PC1
+    explained_variance = np.var(X_train_out, axis=0)
+    assert explained_variance[0] >= explained_variance[1]
 
 
