@@ -1,4 +1,4 @@
-" test_preprocessing.py is a unitest of the preprocessing functions "
+" test_preprocessing.py is a unitest of the preprocessing functions, launch pytest in the terminal at ML_analysis level "
 import sys
 import os
 import numpy as np
