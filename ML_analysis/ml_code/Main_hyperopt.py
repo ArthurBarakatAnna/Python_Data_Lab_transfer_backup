@@ -1,6 +1,8 @@
 # %% IMPORT DEPENDENCIES
 import warnings
 
+import numpy as np
+
 warnings.filterwarnings("ignore")
 
 from hyperopt import fmin, tpe, hp, Trials, space_eval
@@ -55,15 +57,19 @@ preprocessing_param = {
     "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "STAND": {"do_standardize": True},
+    "OPLS": {
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 5,
+        "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "SEED" : seed
 }
 
 # creating new features from existing data
 feature_eng_param = {
-    "do_feat_ENG": False,  # clearer name than do_feature_eng
-    "nb_feat_to_keep": 10,  # how many engineered features to keep globally
+    "do_feat_ENG": True,  # clearer name than do_feature_eng
+    "nb_feat_to_keep": 100,  # how many engineered features to keep globally
     "gp": {
-        "do_GP": True,
+        "do_GP": False,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
         "generations": 20,
         "population_size": 10000,
@@ -73,8 +79,8 @@ feature_eng_param = {
         "SEED": seed,
     },
     "classic": {
-        "do_CLASSIC": False,
-        "function_set": ['log'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
+        "do_CLASSIC": True,
+        "function_set": ['sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
         "function_set_pairs": ['mul','ratio','sum','diff']
         }
 }
@@ -187,11 +193,6 @@ else:
     X_train_val = X_original; y_train_val = y_original
 
 
-# Leave-One-Out Cross-Validation (LOO-CV)
-#total_folds = len(X_train_val)
-#loo = LeaveOneOut()
-#splits = list(loo.split(X_train_val))
-splits = get_cv_splits(X= X_train_val,cv_param=split_cv_param)
 
 # %% FEATURE ENGINEERING
 
@@ -206,26 +207,36 @@ if feature_eng_param.get("do_feat_ENG") is not False:
         feature_names = feature_names+eng_feature_names
     else:
         raise ValueError(f"Unsupported feature engineeering process, not existing yet")
-    # Now that we have the full original dataset, we have to redo the CV design
-    if split_cv_param.get("split_type") is not None:
-        X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
-    else:
-        X_train_val = X_original; y_train_val = y_original
-    splits = get_cv_splits(X=X_train_val, cv_param=split_cv_param)
+
 
 # %% check feature-label relationship and how distinguishable classes are
 corr,sorted_idx = computed_biserial_correlation(X_original,y_original,feature_names)
-
+x_original_pre,y_original_pre,_,preprocessing_param= preprocess_data(X_original,y_original,preprocessing_param)
+#print(np.std(x_original_pre, axis=0),np.std(X_original, axis=0),np.std(y_original),np.std(y_original_pre))
+computed_biserial_correlation(x_original_pre,y_original_pre,feature_names)
 #KEEP ONLY N FEATURES, order them first
-#X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
+X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
 # then keep only the first nb_feat_max
-#X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
+X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
 # do a feature name
 save_name = generate_save_name(selected_dataset)
 
+# Note OPLS requires different param, it's call is in preprocess param.
+# 📊 Plot predictive (t) vs orthogonal (t₀) scores
+if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_OPLS"]:
+    plot_OPLS(preprocessing_param,y_original_pre,label_name=label_name ,title="OPLS-DA score plot", save_path="results/OPLS_dimension_reduction.png",save_plot=False)
 plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
 plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
-plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
+#plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
+
+# %%
+# Now that we have the full original dataset, we have to redo the CV design
+if split_cv_param.get("split_type") is not None:
+    X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
+else:
+    X_train_val = X_original;
+    y_train_val = y_original
+splits = get_cv_splits(X=X_train_val, cv_param=split_cv_param)
 
 
 # %% RUN HYPEROPT
@@ -279,16 +290,17 @@ plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve On T
 preprocessing_param["SMOTE"]["do_SMOTE"] = False
 
 if split_cv_param.get("split_type") is not None:
-    X_train, y_train, X_test = preprocess_data(X_train_val,y_train_val,preprocessing_param,X_test=X_test)
+    X_train, y_train, X_test,_ = preprocess_data(X_train_val,y_train_val,preprocessing_param,X_test=X_test)
     # Train and predict using the selected model
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params)
     y_test_pred = make_prediction(model, X_test, task="classification")
 else:
-    X_train, y_train, _ = preprocess_data(X_train_val, y_train_val, preprocessing_param)
+    X_train, y_train, _ ,_= preprocess_data(X_train_val, y_train_val, preprocessing_param)
     # Train and predict using the selected model
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params)
 
 # Run SHAP on the final trained model
+
 feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
 _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
 #plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)

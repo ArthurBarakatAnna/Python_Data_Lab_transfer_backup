@@ -89,7 +89,7 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
         y_train, y_valid = y[train_idx], y[test_idx]
 
         # Preprocess data
-        X_train, y_train, X_valid = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
+        X_train, y_train, X_valid,_ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
 
         # Train model
         model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params,

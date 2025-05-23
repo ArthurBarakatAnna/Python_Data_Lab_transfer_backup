@@ -6,6 +6,7 @@ Contains functions to modify the data before applying any machine learning techn
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 from imblearn.over_sampling import SMOTE
+from pyopls import OPLS
 
 
 def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
@@ -39,10 +40,24 @@ def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
         if X_test is not None:
             X_test = scaler.transform(X_test)
 
+    # OPLS (supervised denoising)
+    if preprocessing_param.get("OPLS", {}).get("do_OPLS", False):
+        n_comp = preprocessing_param["OPLS"]["n_components"]
+        model = OPLS(n_components=n_comp)
+        model.fit(X_train, y_train)
+        t = model.T_pred_.ravel()
+        t0 = model.T_ortho_[:, 0]
+        preprocessing_param["OPLS"]["t"] = t; preprocessing_param["OPLS"]["t0"] = t0 # for plotting later on
+
+        # Apply the transformation (X minus orthogonal variation)
+        X_train = model.transform(X_train)
+        if X_test is not None:
+            X_test = model.transform(X_test)
+    # PCA
     if preprocessing_param["PCA"]["do_PCA"]:
         pca = PCA(n_components=preprocessing_param["PCA"]["nb_PC"])
         X_train = pca.fit_transform(X_train)
         if X_test is not None:
             X_test = pca.transform(X_test)
 
-    return X_train, y_train, X_test
+    return X_train, y_train, X_test, preprocessing_param

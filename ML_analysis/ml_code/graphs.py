@@ -1,4 +1,4 @@
-
+from dask.core import preorder_traversal
 from sklearn.metrics import roc_curve,roc_auc_score
 import seaborn as sns
 import pandas as pd
@@ -152,7 +152,7 @@ def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_n
     """
     # Preprocess data
     preprocessing_param["SMOTE"]["do_SMOTE"] = False
-    X, y, _ = preprocess_data(X, y, preprocessing_param)
+    X, y, _,_ = preprocess_data(X, y, preprocessing_param)
 
     fig, ax = plt.subplots(figsize=(6, 5))
 
@@ -499,7 +499,8 @@ def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC_full_data.png", 
         save_plot (bool): Whether to save the plot.
     """
     # Apply PCA
-    pca = PCA(n_components=X.shape[1])
+    n_components = X.shape[1] if X.shape[1] < X.shape[0] else X.shape[0]
+    pca = PCA(n_components=n_components)
     X_PCA = pca.fit_transform(X)
 
     # Plot the UMAP results
@@ -617,4 +618,52 @@ def plot_feature_autocorr_matrix(X, feature_names=None, title="Autocorrelation M
 
     if save_plot:
         plt.savefig(save_path, dpi=900, bbox_inches="tight")
+    plt.show(block=False)
+
+def plot_OPLS(preprocessing_param, y_train, label_name,
+              title="OPLS score plot",
+              save_path="results/OPLS_dimension_reduction.png",
+              save_plot=False):
+    """
+    Plot the predictive (t) vs orthogonal (t0) components from OPLS.
+
+    Parameters:
+    - preprocessing_param: dict with 'OPLS' key containing 't' and 't0'
+    - y_train: array-like labels (e.g., integers 0, 1)
+    - label_name: list of class names, e.g., ["Immature", "Mature"]
+    - title: plot title
+    - save_path: where to save if save_plot=True
+    - save_plot: whether to save the figure
+    """
+    t = preprocessing_param["OPLS"]["t"]
+    t0 = preprocessing_param["OPLS"]["t0"]
+
+    if not hasattr(y_train, '__len__') or len(np.unique(y_train)) < 2:
+        print("Skipping OPLS plot: insufficient class diversity.")
+        return
+
+    plt.figure(figsize=(6, 5))
+    for class_val in np.unique(y_train):
+        idx = y_train == class_val
+        label = label_name[class_val] if class_val < len(label_name) else str(class_val)
+        plt.scatter(t[idx], t0[idx], label=label, alpha=0.7)
+
+    plt.axhline(0, linestyle='--', color='gray')
+    plt.axvline(0, linestyle='--', color='gray')
+    plt.xlabel("Predictive Component (t)")
+    plt.ylabel("Orthogonal Component (t₀)")
+    plt.title(title)
+    plt.legend()
+    plt.tight_layout()
+
+    # change the name to add a specific directory
+    base_dir = "../results"  # Base directory
+    sub_dir = "Dimension_reduction_plots"  # New subdirectory
+    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
+    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
+    file_name = os.path.basename(save_path)  # Extract filename
+    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+
+    if save_plot:
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)

@@ -9,6 +9,7 @@ from my_metrics import compute_single_classification_metric
 from model_pipeline import make_prediction
 import shap
 from hyperopt import  STATUS_OK
+from preprocessing import preprocess_data
 
 def get_shap_explainer(model, X_train, model_type="tree"):
     """
@@ -42,6 +43,7 @@ def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_pa
     """ Function to optimize hyperparameters using LOO-CV """
 
 
+
     smote = SMOTE(sampling_strategy=1.0, random_state=seed, k_neighbors=preprocessing_param["SMOTE"]["smote_k_neighbors"])
     scores = []
 
@@ -49,6 +51,8 @@ def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_pa
         X_train, X_valid = X[train_idx], X[valid_idx]
         y_train, y_valid = y[train_idx], y[valid_idx]
 
+        X_train,y_train,X_valid,_ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
+        """
         # Apply SMOTE
         if preprocessing_param["SMOTE"]["do_SMOTE"]:
             minority_class_count = np.bincount(y_train).min()
@@ -67,7 +71,7 @@ def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_pa
             pca = PCA(n_components=preprocessing_param["PCA"]["nb_PC"])
             X_train = pca.fit_transform(X_train)
             X_valid = pca.transform(X_valid)
-
+        """
         threshold = params.get("threshold", 0.5)
         model = train_model(selected_model, X_train, y_train, task=task, model_params=params, threshold=threshold)
         # train model and do validation prediction
