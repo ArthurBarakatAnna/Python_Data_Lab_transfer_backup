@@ -620,7 +620,7 @@ def plot_feature_autocorr_matrix(X, feature_names=None, title="Autocorrelation M
         plt.savefig(save_path, dpi=900, bbox_inches="tight")
     plt.show(block=False)
 
-def plot_OPLS(preprocessing_param, y_train, label_name,
+def plot_OPLS(preprocessing_param, y, label_name,
               title="OPLS score plot",
               save_path="results/OPLS_dimension_reduction.png",
               save_plot=False):
@@ -629,7 +629,7 @@ def plot_OPLS(preprocessing_param, y_train, label_name,
 
     Parameters:
     - preprocessing_param: dict with 'OPLS' key containing 't' and 't0'
-    - y_train: array-like labels (e.g., integers 0, 1)
+    - y: array-like labels (e.g., integers 0, 1)
     - label_name: list of class names, e.g., ["Immature", "Mature"]
     - title: plot title
     - save_path: where to save if save_plot=True
@@ -638,13 +638,13 @@ def plot_OPLS(preprocessing_param, y_train, label_name,
     t = preprocessing_param["OPLS"]["t"]
     t0 = preprocessing_param["OPLS"]["t0"]
 
-    if not hasattr(y_train, '__len__') or len(np.unique(y_train)) < 2:
+    if not hasattr(y, '__len__') or len(np.unique(y)) < 2:
         print("Skipping OPLS plot: insufficient class diversity.")
         return
 
     plt.figure(figsize=(6, 5))
-    for class_val in np.unique(y_train):
-        idx = y_train == class_val
+    for class_val in np.unique(y):
+        idx = y == class_val
         label = label_name[class_val] if class_val < len(label_name) else str(class_val)
         plt.scatter(t[idx], t0[idx], label=label, alpha=0.7)
 

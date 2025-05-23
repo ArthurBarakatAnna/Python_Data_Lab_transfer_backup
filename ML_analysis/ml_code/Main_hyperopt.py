@@ -30,7 +30,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "EXP06_07"
-selected_model = "QDA" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
+selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -52,14 +52,14 @@ nb_feat_max = 15
 nb_PC = min(nb_PC, X_original.shape[1])
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : False,
+    "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "STAND": {"do_standardize": True},
     "OPLS": {
         "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 5,
+        "n_components": 3,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "SEED" : seed
 }
@@ -69,7 +69,7 @@ feature_eng_param = {
     "do_feat_ENG": True,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 100,  # how many engineered features to keep globally
     "gp": {
-        "do_GP": False,
+        "do_GP": True,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
         "generations": 20,
         "population_size": 10000,
@@ -79,7 +79,7 @@ feature_eng_param = {
         "SEED": seed,
     },
     "classic": {
-        "do_CLASSIC": True,
+        "do_CLASSIC": False,
         "function_set": ['sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
         "function_set_pairs": ['mul','ratio','sum','diff']
         }
@@ -88,7 +88,7 @@ feature_eng_param = {
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.30,
+    "test_size" : 0.15,
     "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 5,
     "shuffle":True,
@@ -207,35 +207,45 @@ if feature_eng_param.get("do_feat_ENG") is not False:
         feature_names = feature_names+eng_feature_names
     else:
         raise ValueError(f"Unsupported feature engineeering process, not existing yet")
-
+if preprocessing_param["OPLS"]["do_OPLS"] is True:
+    # redo the split, as this is a supervised method like a bit GP.
+    X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
+    _, _, _, preprocessing_param = preprocess_data(X_train_val, y_train_val, X_test=X_test, preprocessing_param=preprocessing_param)
 
 # %% check feature-label relationship and how distinguishable classes are
 corr,sorted_idx = computed_biserial_correlation(X_original,y_original,feature_names)
-x_original_pre,y_original_pre,_,preprocessing_param= preprocess_data(X_original,y_original,preprocessing_param)
+_,y_train_val,_,preprocessing_param= preprocess_data(X_train_val,y_train_val,X_test = X_test, preprocessing_param=preprocessing_param)
 #print(np.std(x_original_pre, axis=0),np.std(X_original, axis=0),np.std(y_original),np.std(y_original_pre))
-computed_biserial_correlation(x_original_pre,y_original_pre,feature_names)
+#computed_biserial_correlation(x_original_pre,y_original_pre,feature_names)
+
+# create a name for these plots
+save_name = generate_save_name(selected_dataset)
+if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_OPLS"]:
+    plot_OPLS(preprocessing_param,y_train_val,label_name=label_name ,title="OPLS-DA score plot", save_path="results/OPLS_dimension_reduction.png",save_plot=False)
+
+plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
+plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+
 #KEEP ONLY N FEATURES, order them first
 X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
 # then keep only the first nb_feat_max
 X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
-# do a feature name
-save_name = generate_save_name(selected_dataset)
 
-# Note OPLS requires different param, it's call is in preprocess param.
-# 📊 Plot predictive (t) vs orthogonal (t₀) scores
-if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_OPLS"]:
-    plot_OPLS(preprocessing_param,y_original_pre,label_name=label_name ,title="OPLS-DA score plot", save_path="results/OPLS_dimension_reduction.png",save_plot=False)
-plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
-plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
-#plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
+# now that you have less feature, check the autocorrelation matrix
+plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
 
 # %%
-# Now that we have the full original dataset, we have to redo the CV design
+# Now that we have the full original dataset with data augmentation, we have to redo the CV design
 if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
+    # as OPLS results cannot be applied back to the original version due to the split, we have to fuse it back after final split of test set.
+    if feature_eng_param["do_feat_ENG"] and preprocessing_param["OPLS"]["do_OPLS"]:
+        X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"].reshape(-1, 1)])
+        X_test = np.hstack([X_test, preprocessing_param["OPLS"]["t_test"].reshape(-1, 1)])
+        feature_names.append('t')
 else:
-    X_train_val = X_original;
-    y_train_val = y_original
+    X_train_val = X_original; y_train_val = y_original
+
 splits = get_cv_splits(X=X_train_val, cv_param=split_cv_param)
 
 

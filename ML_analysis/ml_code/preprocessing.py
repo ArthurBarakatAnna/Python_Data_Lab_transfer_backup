@@ -7,7 +7,7 @@ from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 from imblearn.over_sampling import SMOTE
 from pyopls import OPLS
-
+import numpy as np
 
 def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
     """
@@ -53,6 +53,8 @@ def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
         X_train = model.transform(X_train)
         if X_test is not None:
             X_test = model.transform(X_test)
+            t_test = np.dot(X_test, model.W_pred_)  # compute predictive score for test set
+            preprocessing_param["OPLS"]["t_test"] = t_test.ravel()
     # PCA
     if preprocessing_param["PCA"]["do_PCA"]:
         pca = PCA(n_components=preprocessing_param["PCA"]["nb_PC"])
