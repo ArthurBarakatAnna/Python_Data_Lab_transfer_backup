@@ -50,6 +50,7 @@ nb_PC = 10
 nb_feat_max = 15
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
+nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
@@ -69,7 +70,7 @@ feature_eng_param = {
     "do_feat_ENG": True,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 100,  # how many engineered features to keep globally
     "gp": {
-        "do_GP": True,
+        "do_GP": False,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
         "generations": 20,
         "population_size": 10000,
@@ -79,9 +80,9 @@ feature_eng_param = {
         "SEED": seed,
     },
     "classic": {
-        "do_CLASSIC": False,
-        "function_set": ['sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
-        "function_set_pairs": ['mul','ratio','sum','diff']
+        "do_CLASSIC": True,
+        "function_set": ['sqrt'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
+        "function_set_pairs": ['mul']# can be 'mul','ratio','sum','diff'
         }
 }
 
@@ -191,7 +192,7 @@ if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
 else:
     X_train_val = X_original; y_train_val = y_original
-
+nb_train_val_datapoints = np.shape(X_train_val)[0]
 
 
 # %% FEATURE ENGINEERING
@@ -240,7 +241,11 @@ if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
     # as OPLS results cannot be applied back to the original version due to the split, we have to fuse it back after final split of test set.
     if feature_eng_param["do_feat_ENG"] and preprocessing_param["OPLS"]["do_OPLS"]:
-        X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"].reshape(-1, 1)])
+        # if you applied smote, t is longer, as it has a score also for synthetic, we want to keep only the true values.
+        if preprocessing_param["SMOTE"]["do_SMOTE"]:
+            X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"][:nb_train_val_datapoints].reshape(-1, 1)])
+        else:
+            X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"].reshape(-1, 1)])
         X_test = np.hstack([X_test, preprocessing_param["OPLS"]["t_test"].reshape(-1, 1)])
         feature_names.append('t')
 else:
