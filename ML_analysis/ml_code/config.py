@@ -22,7 +22,22 @@ DEFAULT_PARAMS = {
         "gamma": 0,
         "reg_alpha": 0,
         "reg_lambda": 1,
-        "min_child_weight": 1
+        "min_child_weight": 1,
+        "random_state":42
+    },
+    "CatBoost": {
+        "iterations": 100,  # like n_estimators
+        "learning_rate": 0.1,
+        "depth": 5,
+        "l2_leaf_reg": 3.0,
+        "verbose": 0,
+        "random_state": 42
+    },
+    "Lightgbm": {
+        "n_estimators": 100,
+        "learning_rate": 0.1,
+        "max_depth": -1, # no depth limit
+        "random_state": 42
     },
     "AdaBoost": {
         "n_estimators": 100,

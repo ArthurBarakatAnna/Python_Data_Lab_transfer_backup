@@ -5,10 +5,9 @@ Contains different machine learning models used for data analysis.
 Each function represents a separate model.
 
 """
-
-
-
+from lightgbm import LGBMRegressor, LGBMClassifier
 from xgboost import XGBClassifier, XGBRegressor
+from catboost import CatBoostClassifier, CatBoostRegressor
 from sklearn.ensemble import AdaBoostClassifier,AdaBoostRegressor
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.linear_model import Ridge, LogisticRegression, LinearRegression
@@ -46,6 +45,14 @@ def get_model(model_name, task="classification", model_params=None,seed = 42):
         "AdaBoost": {
             "regression": AdaBoostRegressor,
             "classification": AdaBoostClassifier
+        },
+        "CatBoost": {
+            "regression": CatBoostRegressor,
+            "classification": CatBoostClassifier
+        },
+        "Lightgbm": {
+            "regression": LGBMRegressor,
+            "classification": LGBMClassifier
         },
         "SVM": {
             "regression": SVR,

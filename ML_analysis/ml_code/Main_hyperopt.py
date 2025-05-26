@@ -30,7 +30,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "EXP06_07"
-selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
+selected_model = "Lightgbm" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -67,10 +67,10 @@ preprocessing_param = {
 
 # creating new features from existing data
 feature_eng_param = {
-    "do_feat_ENG": True,  # clearer name than do_feature_eng
+    "do_feat_ENG": False,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 100,  # how many engineered features to keep globally
     "gp": {
-        "do_GP": False,
+        "do_GP": True,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
         "generations": 20,
         "population_size": 10000,
@@ -80,23 +80,23 @@ feature_eng_param = {
         "SEED": seed,
     },
     "classic": {
-        "do_CLASSIC": True,
-        "function_set": ['sqrt'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
-        "function_set_pairs": ['mul']# can be 'mul','ratio','sum','diff'
+        "do_CLASSIC": False,
+        "function_set": ['sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
+        "function_set_pairs": ['mul','ratio','sum','diff']# can be 'mul','ratio','sum','diff'
         }
 }
 
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.15,
+    "test_size" : 0.3,
     "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 5,
     "shuffle":True,
     "seed":seed}
 
 # Determine model type for SHAP
-if selected_model in ["XGBoost"]:
+if selected_model in ["XGBoost","Lightgbm","CatBoost"]:
     model_type = "tree"
 elif selected_model in ["Logistic", "Ridge","LDA"]:
     model_type = "linear"
@@ -175,6 +175,24 @@ models = {
             "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
             "max_depth": hp.choice("max_depth", [3, 5, 7]),
             "gamma": hp.uniform("gamma", 0, 0.5),
+            "threshold": hp.uniform("threshold", 0.1, 0.9)
+        }
+    },
+    "Lightgbm": {
+        "hyperopt_space": {
+            "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
+            "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
+            "max_depth": hp.choice("max_depth", [-1, 3, 5, 7]),
+            "num_leaves": hp.choice("num_leaves", [15, 25, 51]),
+            "threshold": hp.uniform("threshold", 0.1, 0.9)
+        }
+    },
+    "CatBoost": {
+        "hyperopt_space": {
+            "iterations": hp.choice("iterations", [50, 100, 200]),
+            "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
+            "depth": hp.choice("depth", [3, 4, 5, 7,10]),
+            "l2_leaf_reg": hp.uniform("l2_leaf_reg", 1, 10),
             "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
@@ -315,19 +333,21 @@ else:
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params)
 
 # Run SHAP on the final trained model
-
-feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-_= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
+if selected_model != "Lightgbm":
+    feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
+    _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
 #plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
 # warning, this plot prevents others to open for an unkown reason, so make it the last one
 #plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
 
 # display the classification but on the two most important features according to SHAP
-top_features = [feature_ranking[i][0] for i in range(2)]
-top_feature_indices = [feature_names.index(feat) for feat in top_features]
-plot_classification_results(X_train, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution On Train+Validation Set Using {selected_model}",
+    top_features = [feature_ranking[i][0] for i in range(2)]
+    top_feature_indices = [feature_names.index(feat) for feat in top_features]
+    plot_classification_results(X_train, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution On Train+Validation Set Using {selected_model}",
                              save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
-
+else:
+    top_features,top_feature_indices = plot_lightgbm_feature_importance(model, feature_names,title="LightGBM Feature Importance",save_path="results/pseudo_shap_feat_importance.png",
+                                     top_n=nb_feat_max,save_plot=save_plot,importance_type="gain")
 # %% COMPUTE FINAL TEST RESULTS
 if split_cv_param.get("split_type") is not None:
     compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold,print_metrics=True)

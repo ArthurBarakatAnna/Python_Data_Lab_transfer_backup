@@ -8,7 +8,7 @@ import os
 import shap
 import matplotlib.pyplot as plt
 import umap.umap_ as umap
-
+import lightgbm as lgb
 plt.rcParams.update({
     'font.family': 'Calibri',
     'font.size': 16,#16,           # Default font size for everything
@@ -667,3 +667,71 @@ def plot_OPLS(preprocessing_param, y, label_name,
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
+
+def plot_lightgbm_feature_importance(model, feature_names,title="LightGBM Feature Importance",save_path="results/pseudo_shap_feat_importance.png",
+                                     save_plot=False, top_n=10, importance_type="gain"):
+    """
+    Plot and save a customized LightGBM feature importance chart.
+
+    Args:
+        model: Trained LightGBM model.
+        feature_names: List of original feature names (in correct order).
+        title: Plot title.
+        save_path: Where to save the plot.
+        save_plot: Whether to save.
+        top_n: Number of features to plot.
+        importance_type: "gain" or "split".
+
+    Returns:
+        Tuple: (list of top 2 feature names, list of their indices)
+    """
+
+    # Get importance scores and compute top indices
+    importance_scores = model.booster_.feature_importance(importance_type=importance_type)
+    top_feature_indices = np.argsort(importance_scores)[::-1][:2]
+    top_features = [feature_names[i] for i in top_feature_indices]
+
+    # Plot default importance chart
+    ax = lgb.plot_importance(model,
+                             importance_type=importance_type,
+                             max_num_features=top_n,
+                             figsize=(10, 6),
+                             grid=False)
+
+    # Replace y-tick labels with your custom feature names
+    plotted_labels = [tick.get_text() for tick in ax.get_yticklabels()]
+    new_labels = []
+
+    for label in plotted_labels:
+        if label.startswith("Column_"):
+            try:
+                idx = int(label.replace("Column_", ""))
+                new_labels.append(feature_names[idx])
+            except (ValueError, IndexError):
+                new_labels.append(label)  # fallback
+        else:
+            new_labels.append(label)  # fallback if custom name already
+
+    ax.set_yticklabels(new_labels)
+
+    # Improve look
+    ax.set_title(title, fontsize=16, fontweight='bold')
+    ax.set_xlabel("Importance", fontsize=14)
+    ax.set_ylabel("Feature", fontsize=14)
+    ax.tick_params(axis='both', labelsize=12)
+    plt.grid(True, linestyle='--', linewidth=0.5, alpha=0.5)
+    plt.tight_layout()
+
+    # Save if needed
+    if save_plot:
+        base_dir = "../results"
+        sub_dir = "SHAP_plots"
+        plot_save_dir = os.path.join(base_dir, sub_dir)
+        os.makedirs(plot_save_dir, exist_ok=True)
+
+        file_name = os.path.basename(save_path)
+        full_save_path = os.path.join(plot_save_dir, file_name)
+        plt.savefig(full_save_path, dpi=600, bbox_inches="tight")
+
+    plt.show(block=False)
+    return top_features, top_feature_indices
