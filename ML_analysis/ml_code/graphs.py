@@ -9,6 +9,8 @@ import shap
 import matplotlib.pyplot as plt
 import umap.umap_ as umap
 import lightgbm as lgb
+from sklearn.manifold import TSNE
+
 plt.rcParams.update({
     'font.family': 'Calibri',
     'font.size': 16,#16,           # Default font size for everything
@@ -567,6 +569,48 @@ def plot_UMAP(X, y,label_name,seed=42,save_path="results/UMAP.png", save_plot = 
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
+
+def plot_TSNE(X,y,label_name=None,seed=42,save_path=f"results/t-sne_.png", save_plot=False):
+    """
+    Plot t-SNE, projecting to 2D or 3D. which is coordinates computes to preserve sample neighborhood relationships.
+
+    Args:
+        X_original (ndarray): dataset of features
+        y (ndarray): dataset of labels
+        label_name (ndarray of str): Name of labels
+        save_path (str): Path to save the plot and it's name
+        save_plot (bool): Whether to save the plot.
+    """
+    # clusters might correspond to biological subgroups.
+    tsne = TSNE(n_components=2, perplexity=30, random_state=seed)
+    X_tsne  = tsne.fit_transform(X)
+
+    # Plot the t-SNE results
+    plt.figure(figsize=(8, 6))
+    for class_val in [0, 1]:
+        plt.scatter(X_tsne[y == class_val, 0], X_tsne[y == class_val, 1],
+                    label=label_name[class_val], cmap='Spectral', s=30, alpha=0.8)
+
+    plt.title('t-SNE Data Projection')
+    plt.xlabel('t-SNE Dim 1')
+    plt.ylabel('t-SNE Dim 2')
+    plt.legend()
+    plt.tight_layout()
+
+    # Save if needed
+    if save_plot:
+        base_dir = "../results"
+        sub_dir = "Dimension_reduction_plots"
+        plot_save_dir = os.path.join(base_dir, sub_dir)
+        os.makedirs(plot_save_dir, exist_ok=True)
+
+        file_name = os.path.basename(save_path)
+        full_save_path = os.path.join(plot_save_dir, file_name)
+        plt.savefig(full_save_path, dpi=600, bbox_inches="tight")
+
+    plt.show(block=False)
+
+
 def plot_feature_autocorr_matrix(X, feature_names=None, title="Autocorrelation Matrix",
                                     save_path="results/feature_autocorr_matrix.png", save_plot=False):
     """
@@ -735,3 +779,5 @@ def plot_lightgbm_feature_importance(model, feature_names,title="LightGBM Featur
 
     plt.show(block=False)
     return top_features, top_feature_indices
+
+

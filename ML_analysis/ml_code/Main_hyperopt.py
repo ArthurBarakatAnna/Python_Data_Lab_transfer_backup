@@ -30,13 +30,13 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "EXP06_07"
-selected_model = "Lightgbm" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
+selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
 # if you need to test the test dataset
-#X_original = X_original[:, 2:];feature_names = feature_names[2:]
+X_original = X_original[:, 2:];feature_names = feature_names[2:]
 print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
@@ -53,15 +53,16 @@ nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : True,
+    "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "STAND": {"do_standardize": True},
     "OPLS": {
         "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 3,
+        "n_components": 7,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
+    "check_transform": True,
     "SEED" : seed
 }
 
@@ -242,9 +243,16 @@ save_name = generate_save_name(selected_dataset)
 if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_OPLS"]:
     plot_OPLS(preprocessing_param,y_train_val,label_name=label_name ,title="OPLS-DA score plot", save_path="results/OPLS_dimension_reduction.png",save_plot=False)
 
-plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
-plot_PCA(X_original,y_original,label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
-
+# if we want to see the effect of the data transformation
+if preprocessing_param["check_transform"] is True:
+    x_trans, y_trans, _, _ = preprocess_data(X_original, y_original,preprocessing_param=preprocessing_param)
+    plot_UMAP(x_trans, y_trans, label_name=label_name, seed=seed,save_path=f"results/UMAP_data_{save_name}.png",save_plot=save_plot)
+    plot_PCA(x_trans, y_trans, label_name=label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+    plot_TSNE(x_trans, y_trans, label_name=label_name, seed=seed, save_path=f"results/t-sne_data_{save_name}.png", save_plot=save_plot)
+else:
+    plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
+    plot_PCA(X_original,y_original,label_name=label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+    plot_TSNE(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/t-sne_data_{save_name}.png", save_plot=save_plot)
 #KEEP ONLY N FEATURES, order them first
 X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
 # then keep only the first nb_feat_max
