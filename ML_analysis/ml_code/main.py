@@ -182,22 +182,22 @@ save_name =f" {selected_dataset}_{selected_model}_hyperparam_{params_str}"
 
 # Display and save Final Confusion Matrix
 plot_confusion_matrix(final_conf_matrix, labels=label_name, title=f" Confusion Matrix ({selected_model})",
-                             save_path=f"results/confusion_matrix_{save_name}.png",save_plot=save_plot)
+                             save_path=f"results/confusion_matrix_{save_name}.svg",save_plot=save_plot)
 
 if preprocessing_param["PCA"]["do_PCA"]:
     # Plot the feature loadings on the PC
     plot_pca_feature_matrix(X_train_val, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names,
                             title=f" PC Loadings Heatmap ({selected_model})",
-                            save_path=f"results/PC_loadings_heatmap{save_name}.png", save_plot=save_plot)
+                            save_path=f"results/PC_loadings_heatmap{save_name}.svg", save_plot=save_plot)
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 
 # display how every point was plotted as the test set,
 plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,title=f"Prediction Distribution Train Validation Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_train_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+                             save_path=f"results/prediction_distribution_train_set_{save_name}.svg",save_plot=save_plot,legend_labels=label_name)
 
 # Plot and save Final ROC Curve
 plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve ({selected_model})",
-                            save_path=f"results/roc_curve_{save_name}.png",save_plot=save_plot)
+                            save_path=f"results/roc_curve_{save_name}.svg",save_plot=save_plot)
 
 # %% DISPLAY AND COMPUTE SHAP PLOTS
 # retrain the model on the whole dataset for SHAP
@@ -210,24 +210,24 @@ if split_cv_param.get("split_type") is not None:
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=model_params)
     y_test_pred = make_prediction(model, X_test, task="classification")
 else:
-    X_train, y_train, _ = preprocess_data(X_train_val, y_train_val, preprocessing_param)
+    X_train, y_train, _,_ = preprocess_data(X_train_val, y_train_val, preprocessing_param)
     # Train and predict using the selected model
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=model_params)
 
 
 #"""
 # Run SHAP on the final trained model
-feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names[0:8],model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-_= plot_shap_bar(model, X_train, feat_names =feature_names[0:8], model_type=model_type, save_path=f"results/shap_bar_{save_name}.png",save_plot=save_plot)
-#plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
+feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names[0:8],model_type=model_type, save_path=f"results/shap_summary_{save_name}.svg",save_plot=save_plot)
+_= plot_shap_bar(model, X_train, feat_names =feature_names[0:8], model_type=model_type, save_path=f"results/shap_bar_{save_name}.svg",save_plot=save_plot)
+#plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.svg",save_plot=save_plot)
 # warning, this plot prevents others to open for an unkown reason, so make it the last one
-#plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
+#plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.svg",save_plot=save_plot)
 
 # display the classification but on the two most important features according to SHAP
 top_features = [feature_ranking[i][0] for i in range(2)]
 top_feature_indices = [feature_names.index(feat) for feat in top_features]
 plot_classification_results(X_train, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Train Validation Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+                             save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.svg",save_plot=save_plot,legend_labels=label_name)
 
 
 # %% COMPUTE FINAL TEST RESULTS
@@ -238,11 +238,11 @@ if split_cv_param.get("split_type") is not None:
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
 
     plot_classification_results(X_test, y_test_true, y_test_pred_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution Test Set ({selected_model})",
-                             save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+                             save_path=f"results/prediction_distribution_top_features_test_set_{save_name}.svg",save_plot=save_plot,legend_labels=label_name)
     # Call the plot function
     score_rand = significance_permutation_test(model=model,X_test=X_test,y_test=y_test_true,true_score=metrics_dict["AUC"],
                                                seed=seed, nb_of_permutation=5000,selected_metric="Accuracy", task=task, threshold=threshold)
-    plot_permutation_results(score_rand, metrics_dict["Accuracy"], task, title=f"Permutation Test ({selected_model})", save_path=f"results/permutation_test_{save_name}.png", save_plot=save_plot)
+    plot_permutation_results(score_rand, metrics_dict["Accuracy"], task, title=f"Permutation Test ({selected_model})", save_path=f"results/permutation_test_{save_name}.svg", save_plot=save_plot)
 # %% TIME BEFORE PLOT CLOSE
 # Keep plots open for a time in seconds
 plt.pause(180)

@@ -11,6 +11,9 @@ DATA_PATH = {
             "BIO03": os.path.join(DATA_DIR, "BIO03_clean_data.xlsx"),
             "BIO02": os.path.join(DATA_DIR, "BIO02_clean_data.xlsx"),
             "EXP06_07": os.path.join(DATA_DIR, "BIO02_EXP06_07_clean_data.xlsx"),
+            "BIO03_EXP07_D8_D3": os.path.join(DATA_DIR, "BIO03_EXP07_D8_minus_D3_clean_data.xlsx"),
+            "BIO03_EXP07_D3": os.path.join(DATA_DIR, "BIO03_EXP07_D3_clean_data.xlsx"),
+            "BIO03_EXP07_D8": os.path.join(DATA_DIR, "BIO03_EXP07_D8_clean_data.xlsx"),
             "ML_test": os.path.join(DATA_DIR, "test_dataset.xlsx")
 }
 

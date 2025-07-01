@@ -19,6 +19,9 @@ import os
 from sklearn.metrics import  confusion_matrix
 from functools import partial
 import time
+import warnings
+import shutil
+from datetime import datetime
 
 # Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
 # note that hyperopt isn't multiprocessing so far
@@ -29,7 +32,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "EXP06_07"
+selected_dataset = "BIO03_EXP07_D3"
+# for bio03_exp07_D8minusD3, f1 or b_acc, PCA, 10 pc,15 feat max, xgboost
 selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
@@ -41,13 +45,13 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 0  # Reproducibility
+seed = 42  # Reproducibility
 save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_PC = 10
-nb_feat_max = 15
+nb_PC = 15
+nb_feat_max = 20
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
@@ -57,10 +61,12 @@ preprocessing_param = {
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
+    "UMAP": {"do_UMAP": False,
+            "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
         "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 7,
+        "n_components": 5,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -68,10 +74,10 @@ preprocessing_param = {
 
 # creating new features from existing data
 feature_eng_param = {
-    "do_feat_ENG": False,  # clearer name than do_feature_eng
+    "do_feat_ENG": True,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 100,  # how many engineered features to keep globally
     "gp": {
-        "do_GP": True,
+        "do_GP": False,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
         "generations": 20,
         "population_size": 10000,
@@ -81,7 +87,7 @@ feature_eng_param = {
         "SEED": seed,
     },
     "classic": {
-        "do_CLASSIC": False,
+        "do_CLASSIC": True,
         "function_set": ['sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
         "function_set_pairs": ['mul','ratio','sum','diff']# can be 'mul','ratio','sum','diff'
         }
@@ -90,9 +96,9 @@ feature_eng_param = {
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.3,
+    "test_size" : 0.35,
     "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
-    "n_folds" : 5,
+    "n_folds" : 4,
     "shuffle":True,
     "seed":seed}
 
@@ -109,9 +115,9 @@ if selected_dataset == "BIO02":
     label_name = ["Immature", "Mature"]
 elif selected_dataset == "BIO02_EXP06":
     label_name = ["Immature", "Mature"]
-elif selected_dataset == "BIO03":
+elif selected_dataset == "BIO03" or selected_dataset == "BIO03_EXP07_D8" or selected_dataset == "BIO03_EXP07_D3" or selected_dataset == "BIO03_EXP07_D8_D3":
     label_name = ["Arrested", "Developped"]
-elif selected_dataset == "EXP06_07":
+elif selected_dataset == "EXP06_07" :
     label_name = ["Immature", "Mature"]
 elif selected_dataset == "ML_test":
     label_name = ["Class0", "Class1"]
@@ -270,10 +276,10 @@ if split_cv_param.get("split_type") is not None:
         # if you applied smote, t is longer, as it has a score also for synthetic, we want to keep only the true values.
         if preprocessing_param["SMOTE"]["do_SMOTE"]:
             X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"][:nb_train_val_datapoints].reshape(-1, 1)])
-        else:
-            X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"].reshape(-1, 1)])
-        X_test = np.hstack([X_test, preprocessing_param["OPLS"]["t_test"].reshape(-1, 1)])
-        feature_names.append('t')
+        #else:
+            #X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"].reshape(-1, 1)])
+        #X_test = np.hstack([X_test, preprocessing_param["OPLS"]["t_test"].reshape(-1, 1)])
+        #feature_names.append('t')
 else:
     X_train_val = X_original; y_train_val = y_original
 
@@ -374,6 +380,16 @@ if split_cv_param.get("split_type") is not None:
     # Plot and save Final ROC Curve
     plot_final_roc_curve(y_test_true, y_test_pred, title=f" ROC Curve On Test Set Using {selected_model}",
                          save_path=f"results/roc_curve_test_{save_name}.png", save_plot=save_plot)
+# %% SAVE CODE SNAPSHOT
+# ---- Save snapshot of this script ----
+if save_plot:
+    snapshot_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ML_script_snapshot"))
+    os.makedirs(snapshot_dir, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
+    snapshot_name = f"{selected_dataset}_{selected_model}_{selected_optim_param}_{timestamp}.py"
+    snapshot_path = os.path.join(snapshot_dir, snapshot_name)
+    shutil.copy(__file__, snapshot_path)
+    print(f"Script saved to: {snapshot_path}")
 # %% TIME BEFORE PLOT CLOSE
 # Keep plots open for a time in seconds
 plt.pause(180)

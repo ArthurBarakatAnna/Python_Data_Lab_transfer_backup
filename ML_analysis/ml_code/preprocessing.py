@@ -8,6 +8,7 @@ from sklearn.preprocessing import StandardScaler
 from imblearn.over_sampling import SMOTE
 from pyopls import OPLS
 import numpy as np
+import umap.umap_ as umap
 
 def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
     """
@@ -61,5 +62,13 @@ def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
         X_train = pca.fit_transform(X_train)
         if X_test is not None:
             X_test = pca.transform(X_test)
+
+    # UMAP
+    if preprocessing_param["UMAP"]["do_UMAP"]:
+        reducer = umap.UMAP(n_components=preprocessing_param["UMAP"]["nb_components"],
+                            random_state=42)
+        X_train = reducer.fit_transform(X_train)
+        if X_test is not None:
+            X_test = reducer.transform(X_test)
 
     return X_train, y_train, X_test, preprocessing_param
