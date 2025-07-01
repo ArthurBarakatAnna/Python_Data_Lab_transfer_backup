@@ -66,10 +66,11 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
         selected_model (str): Model name.
         best_params (dict): Optimized hyperparameters.
         preprocessing_param (dict): Preprocessing parameters.
-        cv_param (dict) : contains information of about type of cv, seed, nb_folds and if you should shuffle before splitting
+        cv_param (dict) : contains information about type of CV, seed, nb_folds, and if you should shuffle before splitting
 
     Returns:
-        list, list: True labels and predicted probabilities.
+        np.ndarray, np.ndarray, np.ndarray:
+            y_true (original order), y_pred (probabilities in original order), y_pred_binary (0/1)
     """
     # Get CV splits
     splits = get_cv_splits(X, y, cv_param)
@@ -77,10 +78,10 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
     # Define threshold
     threshold = best_params.get("threshold", 0.5)
 
-    all_y_true = []
-    all_y_pred = []
+    # Initialize prediction arrays
+    y_pred_full = np.empty_like(y, dtype=float)
+    y_true_full = np.empty_like(y, dtype=y.dtype)
 
-    # Perform CV loop
     for fold, (train_idx, test_idx) in enumerate(splits, start=1):
         print(f"Processing fold {fold}/{len(splits)}...")
 
@@ -89,23 +90,22 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
         y_train, y_valid = y[train_idx], y[test_idx]
 
         # Preprocess data
-        X_train, y_train, X_valid,_ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
+        X_train, y_train, X_valid, _ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
 
         # Train model
-        model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params,
-                            threshold=threshold)
+        model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params, threshold=threshold)
 
         # Make predictions
         y_pred = make_prediction(model, X_valid, task="classification")
 
-        # Store results (flatten any extra dimensions)
-        all_y_true.extend(y_valid.ravel())  # or .tolist()
-        all_y_pred.extend(y_pred.ravel())   # or .tolist()
+        # Store results at original indices
+        y_pred_full[test_idx] = y_pred.ravel()
+        y_true_full[test_idx] = y_valid.ravel()
 
-    # Convert predictions to binary based on threshold
-    y_pred_binary = [1 if pred >= threshold else 0 for pred in all_y_pred]
+    # Convert predictions to binary
+    y_pred_binary = (y_pred_full >= threshold).astype(int)
 
-    return all_y_true,all_y_pred, y_pred_binary
+    return y_true_full, y_pred_full, y_pred_binary
 
 
 

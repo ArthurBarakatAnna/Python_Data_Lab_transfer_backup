@@ -19,7 +19,6 @@ import os
 from sklearn.metrics import  confusion_matrix
 from functools import partial
 import time
-import warnings
 import shutil
 from datetime import datetime
 
@@ -32,7 +31,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO03_EXP07_D3"
+selected_dataset = "ML_test"
 # for bio03_exp07_D8minusD3, f1 or b_acc, PCA, 10 pc,15 feat max, xgboost
 selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
@@ -59,14 +58,14 @@ nb_datapoints = X_original.shape[0]
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": False,
+    "PCA" : {"do_PCA": True,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 5,
+        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 1,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -74,7 +73,7 @@ preprocessing_param = {
 
 # creating new features from existing data
 feature_eng_param = {
-    "do_feat_ENG": True,  # clearer name than do_feature_eng
+    "do_feat_ENG": False,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 100,  # how many engineered features to keep globally
     "gp": {
         "do_GP": False,
@@ -96,7 +95,7 @@ feature_eng_param = {
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.35,
+    "test_size" : 0.2,
     "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
     "shuffle":True,
@@ -268,7 +267,7 @@ X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_m
 plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
 
 # %%
-# Now that we have the full original dataset with data augmentation, we have to redo the CV design
+# Now that we have the full original dataset with potential data augmentation, we have to redo the CV design
 if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
     # as OPLS results cannot be applied back to the original version due to the split, we have to fuse it back after final split of test set.
@@ -326,6 +325,10 @@ if preprocessing_param["PCA"]["do_PCA"] == True:
 # display how every point was plotted as the test set,
 plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution On Train Validation Set Using ({selected_model})",
                              save_path=f"results/prediction_distribution_train_val_set{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+
+
+
+
 # Plot and save Final ROC Curve
 plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve On Train+Validation Set Using {selected_model}",
                             save_path=f"results/roc_curve_{save_name}.png",save_plot=save_plot)

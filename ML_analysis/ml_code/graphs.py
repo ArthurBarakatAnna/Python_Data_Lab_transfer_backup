@@ -152,6 +152,7 @@ def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_n
         save_plot (bool): Whether to save the plot.
         legend_labels (list): Labels for the two classes (e.g., ["Arr", "Dev"]).
     """
+
     # Preprocess data
     preprocessing_param["SMOTE"]["do_SMOTE"] = False
     X, y, _,_ = preprocess_data(X, y, preprocessing_param)
@@ -186,7 +187,7 @@ def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_n
     # Extend the x-axis range so that the legend isn't on the plot
     x_min, x_max = X[:, feat_to_plot[0]].min(), X[:, feat_to_plot[0]].max()
     x_range = x_max - x_min
-    x_min -= 0.05 * x_range  # Extend le by 5%
+    x_min -= 0.05 * x_range  # Extend left by 5%
     x_max += 0.25 * x_range  # Extend right by 25%
     ax.set_xlim(x_min, x_max)  # Apply new limits
     # **Adding Legend for all four cases**
