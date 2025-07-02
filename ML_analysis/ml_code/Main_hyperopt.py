@@ -31,40 +31,39 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "ML_test"
-# for bio03_exp07_D8minusD3, f1 or b_acc, PCA, 10 pc,15 feat max, xgboost
-selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic, AdaBoost, XGBoost, KNN
+selected_dataset = "BIO03_EXP07_D8_D3"
+selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
 # if you need to test the test dataset
-X_original = X_original[:, 2:];feature_names = feature_names[2:]
+#X_original = X_original[:, 2:];feature_names = feature_names[2:]
 print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 42  # Reproducibility
+seed = 0  # Reproducibility
 save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_PC = 15
-nb_feat_max = 20
+nb_PC = 10
+nb_feat_max = 2
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : False,
+    "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": True,
+    "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
         "n_components": 1,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
@@ -95,9 +94,9 @@ feature_eng_param = {
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.2,
-    "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
-    "n_folds" : 4,
+    "test_size" : 0.25,
+    "cv_type" :"STRAT",# cy_type can be LOO, STRAT, KFOLD
+    "n_folds" : 5,
     "shuffle":True,
     "seed":seed}
 
@@ -277,12 +276,13 @@ if split_cv_param.get("split_type") is not None:
             X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"][:nb_train_val_datapoints].reshape(-1, 1)])
         #else:
             #X_train_val = np.hstack([X_train_val, preprocessing_param["OPLS"]["t"].reshape(-1, 1)])
-        #X_test = np.hstack([X_test, preprocessing_param["OPLS"]["t_test"].reshape(-1, 1)])
-        #feature_names.append('t')
+        X_test = np.hstack([X_test, preprocessing_param["OPLS"]["t_test"].reshape(-1, 1)])
+        feature_names.append('t')
 else:
     X_train_val = X_original; y_train_val = y_original
 
-splits = get_cv_splits(X=X_train_val, cv_param=split_cv_param)
+# add y in case you do strat cv split.
+splits = get_cv_splits(X=X_train_val,y=y_train_val, cv_param=split_cv_param)
 
 
 # %% RUN HYPEROPT
@@ -360,7 +360,8 @@ if selected_model != "Lightgbm":
 # display the classification but on the two most important features according to SHAP
     top_features = [feature_ranking[i][0] for i in range(2)]
     top_feature_indices = [feature_names.index(feat) for feat in top_features]
-    plot_classification_results(X_train, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution On Train+Validation Set Using {selected_model}",
+    # use the data version without preprocessing, as the plot computes it too
+    plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot = top_feature_indices,title=f"Prediction Distribution On Train+Validation Set Using {selected_model}",
                              save_path=f"results/prediction_distribution_top_features_train_val_set_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 else:
     top_features,top_feature_indices = plot_lightgbm_feature_importance(model, feature_names,title="LightGBM Feature Importance",save_path="results/pseudo_shap_feat_importance.png",
