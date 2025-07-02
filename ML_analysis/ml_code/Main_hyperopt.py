@@ -31,7 +31,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # Load dataset
 selected_dataset = "BIO03_EXP07_D8_D3"
 selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
-selected_optim_param = "auc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
+selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -46,7 +46,7 @@ save_plot = False
 max_evals = 50 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_PC = 10
+nb_PC = 2
 nb_feat_max = X_original.shape[1]
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
@@ -54,15 +54,15 @@ nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
-              "smote_k_neighbors": 7}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": False,
+              "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
+    "PCA" : {"do_PCA": True,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": False},
     "OPLS": {
-        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 1,
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 5,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -94,7 +94,7 @@ split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.25,
     "cv_type" :"STRAT",# cy_type can be LOO, STRAT, KFOLD
-    "n_folds" : 5,
+    "n_folds" : 4,
     "shuffle":True,
     "seed":seed}
 
@@ -160,8 +160,8 @@ models = {
     },
     "Logistic": {
         "hyperopt_space": {
-            "C": hp.uniform("C", 0.01, 5)#,
-            #"threshold": hp.uniform("threshold", 0.1, 0.9)
+            "C": hp.uniform("C", 0.01, 5),
+            "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "AdaBoost": {
@@ -177,8 +177,8 @@ models = {
             "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
             "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
             "max_depth": hp.choice("max_depth", [3, 5, 7]),
-            "gamma": hp.uniform("gamma", 0, 0.5)#,
-            #"threshold": hp.uniform("threshold", 0.1, 0.9)
+            "gamma": hp.uniform("gamma", 0, 0.5),
+            "threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "Lightgbm": {
@@ -292,8 +292,7 @@ best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,split
 best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
 # this line is to remove/add if you remove threshold from hyperparam selection
-#best_params["threshold"] = 0.5
-best_params = {"C": 1.0, "threshold": 0.5}
+#best_params["threshold"] = 0.3
 # %% MODEL TRAINING WITH CV
 y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param)
 #from sklearn.linear_model import LogisticRegression
@@ -347,10 +346,10 @@ plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve On T
 preprocessing_param["SMOTE"]["do_SMOTE"] = False
 
 if split_cv_param.get("split_type") is not None:
-    X_train, y_train, X_test,_ = preprocess_data(X_train_val,y_train_val,preprocessing_param,X_test=X_test)
+    X_train, y_train, X_test_prepro,_ = preprocess_data(X_train_val,y_train_val,preprocessing_param,X_test=X_test)
     # Train and predict using the selected model
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params)
-    y_test_pred = make_prediction(model, X_test, task="classification")
+    y_test_pred = make_prediction(model, X_test_prepro, task="classification")
 else:
     X_train, y_train, _ ,_= preprocess_data(X_train_val, y_train_val, preprocessing_param)
     # Train and predict using the selected model
