@@ -174,7 +174,5 @@ def make_prediction(model, X, task="classification"):
     return y_pred
 
 
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
-from sklearn.base import clone
+
 

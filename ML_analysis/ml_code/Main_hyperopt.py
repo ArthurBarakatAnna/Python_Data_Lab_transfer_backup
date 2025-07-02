@@ -43,11 +43,11 @@ print(f"Starting fold processing at {time.time()}")
 # Set parameters
 seed = 0  # Reproducibility
 save_plot = False
-max_evals = 50 # number of evaluation round in hyperopt
+max_evals = 30 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_PC = 2
-nb_feat_max = X_original.shape[1]
+nb_PC = 10
+nb_feat_max = 20
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
@@ -93,7 +93,7 @@ feature_eng_param = {
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.25,
-    "cv_type" :"STRAT",# cy_type can be LOO, STRAT, KFOLD
+    "cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
     "shuffle":True,
     "seed":seed}
@@ -295,15 +295,7 @@ print("Best Hyperparameters:", best_params)
 #best_params["threshold"] = 0.3
 # %% MODEL TRAINING WITH CV
 y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param)
-#from sklearn.linear_model import LogisticRegression
-#y_train_val_true, y_train_val_pred, y_train_val_binary = safe_cv_evaluation(
-#    X_train_val, y_train_val,
-#    LogisticRegression(max_iter=1000, solver="lbfgs"),  # or use your model
-#    best_params,
-#    cv_splits=4,
-#    random_state=0,
-#    threshold=best_params.get("threshold", 0.5)
-#)
+
 
 # %% PLOT MODEL CV RESULT
 threshold = best_params.get("threshold", 0.5)

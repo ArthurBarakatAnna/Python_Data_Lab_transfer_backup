@@ -44,16 +44,25 @@ def compute_single_classification_metric(y_true,y_pred,selected_optim_param,thre
         float: the score requested for optimization.
     """
     y_pred_binary = (y_pred >= threshold).astype(int)
-
+    # as LOO works differently with auc
+    try:
+        auc = roc_auc_score(y_true, y_pred)
+    except ValueError:
+        auc = np.nan
+    try:
+        fnr = (fnr_npv := compute_fnr_npv(y_true, y_pred_binary))[0] # fnr_npv := (walrus operator) is giving the result of the function. then splice [0],[1]
+        npv = fnr_npv[1]
+    except ValueError:
+        fnr = np.nan;npv = np.nan;
     # instead of if-else logic, go with dict, cleaner
     metrics_dict = {
         "acc": accuracy_score(y_true, y_pred_binary),
         "b_acc": balanced_accuracy_score(y_true, y_pred_binary),
-        "auc": roc_auc_score(y_true, y_pred),
+        "auc": auc,
         "sens": recall_score(y_true, y_pred_binary, zero_division=0),
         "prec": precision_score(y_true, y_pred_binary, zero_division=0),
-        "fnr": (fnr_npv := compute_fnr_npv(y_true, y_pred_binary))[0], # fnr_npv := (walrus operator) is giving the result of the function. then splice [0],[1]
-        "npv": fnr_npv[1],
+        "fnr": fnr,
+        "npv": npv,
         "f1": f1_score(y_true, y_pred_binary, zero_division=0),
         "mcc": matthews_corrcoef(y_true, y_pred_binary)
     }
