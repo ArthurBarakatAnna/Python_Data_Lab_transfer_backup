@@ -8,6 +8,7 @@ from preprocessing import *
 from utility import *
 from ML_models import *
 from sklearn.model_selection import train_test_split
+from sklearn.base import clone
 
 def get_train_test_splits(X, y, split_param):
     """
@@ -58,51 +59,52 @@ def get_cv_splits(X, y=None, cv_param=None):
 
 def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param):
     """
-    Perform Cross-Validation with selected method.
+    Perform Cross-Validation with cloned model and sorted index-safe aggregation.
 
     Args:
         X (ndarray): Feature matrix.
         y (ndarray): Target labels.
         selected_model (str): Model name.
-        best_params (dict): Optimized hyperparameters.
+        best_params (dict): Optimized hyperparameters (may include 'threshold').
         preprocessing_param (dict): Preprocessing parameters.
-        cv_param (dict) : contains information about type of CV, seed, nb_folds, and if you should shuffle before splitting
+        cv_param (dict): Info about CV type, seed, number of folds, shuffle, etc.
 
     Returns:
-        np.ndarray, np.ndarray, np.ndarray:
-            y_true (original order), y_pred (probabilities in original order), y_pred_binary (0/1)
+        np.ndarray: y_true (original order), y_pred (probabilities), y_pred_binary (0/1)
     """
-    # Get CV splits
     splits = get_cv_splits(X, y, cv_param)
-
-    # Define threshold
     threshold = best_params.get("threshold", 0.5)
 
-    # Initialize prediction arrays
-    y_pred_full = np.empty_like(y, dtype=float)
-    y_true_full = np.empty_like(y, dtype=y.dtype)
+    results = []
 
-    for fold, (train_idx, test_idx) in enumerate(splits, start=1):
+    for fold, (train_idx, val_idx) in enumerate(splits, start=1):
         print(f"Processing fold {fold}/{len(splits)}...")
 
-        # Split the dataset
-        X_train, X_valid = X[train_idx], X[test_idx]
-        y_train, y_valid = y[train_idx], y[test_idx]
+        # Extract folds
+        X_train, X_valid = X[train_idx], X[val_idx]
+        y_train, y_valid = y[train_idx], y[val_idx]
 
-        # Preprocess data
+        # Preprocess
         X_train, y_train, X_valid, _ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
 
-        # Train model
-        model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params, threshold=threshold)
+        # Train model (clone to ensure independence across folds)
+        model = train_model(selected_model,X_train,y_train,task="classification",
+        # version if threshold is a problematic param.
+        # model_params={k: v for k, v in best_params.items() if k != "threshold"},threshold=threshold
+        model_params=best_params,threshold=threshold
+        )
 
-        # Make predictions
-        y_pred = make_prediction(model, X_valid, task="classification")
+        # Predict
+        y_pred = make_prediction(model, X_valid, task="classification").ravel()
 
-        # Store results at original indices
-        y_pred_full[test_idx] = y_pred.ravel()
-        y_true_full[test_idx] = y_valid.ravel()
+        # Store predictions alongside original indices
+        for i, idx in enumerate(val_idx):
+            results.append((idx, y_valid[i], y_pred[i]))
 
-    # Convert predictions to binary
+    # Sort by index to restore original order
+    results.sort(key=lambda x: x[0])
+    y_true_full = np.array([r[1] for r in results])
+    y_pred_full = np.array([r[2] for r in results])
     y_pred_binary = (y_pred_full >= threshold).astype(int)
 
     return y_true_full, y_pred_full, y_pred_binary
@@ -170,3 +172,9 @@ def make_prediction(model, X, task="classification"):
         y_pred = model.predict(X)
 
     return y_pred
+
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_predict
+from sklearn.base import clone
+

@@ -1,8 +1,6 @@
 # %% IMPORT DEPENDENCIES
 import warnings
 
-import numpy as np
-
 warnings.filterwarnings("ignore")
 
 from hyperopt import fmin, tpe, hp, Trials, space_eval
@@ -33,7 +31,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # Load dataset
 selected_dataset = "BIO03_EXP07_D8_D3"
 selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
-selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
+selected_optim_param = "auc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -45,25 +43,25 @@ print(f"Starting fold processing at {time.time()}")
 # Set parameters
 seed = 0  # Reproducibility
 save_plot = False
-max_evals = 100 # number of evaluation round in hyperopt
+max_evals = 50 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 10
-nb_feat_max = 2
+nb_feat_max = X_original.shape[1]
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
-              "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
+              "smote_k_neighbors": 7}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
-    "STAND": {"do_standardize": True},
+    "STAND": {"do_standardize": False},
     "OPLS": {
-        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
         "n_components": 1,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
@@ -162,8 +160,8 @@ models = {
     },
     "Logistic": {
         "hyperopt_space": {
-            "C": hp.uniform("C", 0.01, 5),
-            "threshold": hp.uniform("threshold", 0.1, 0.9)
+            "C": hp.uniform("C", 0.01, 5)#,
+            #"threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "AdaBoost": {
@@ -179,8 +177,8 @@ models = {
             "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
             "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
             "max_depth": hp.choice("max_depth", [3, 5, 7]),
-            "gamma": hp.uniform("gamma", 0, 0.5),
-            "threshold": hp.uniform("threshold", 0.1, 0.9)
+            "gamma": hp.uniform("gamma", 0, 0.5)#,
+            #"threshold": hp.uniform("threshold", 0.1, 0.9)
         }
     },
     "Lightgbm": {
@@ -295,9 +293,18 @@ best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
 # this line is to remove/add if you remove threshold from hyperparam selection
 #best_params["threshold"] = 0.5
+best_params = {"C": 1.0, "threshold": 0.5}
 # %% MODEL TRAINING WITH CV
 y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param)
-
+#from sklearn.linear_model import LogisticRegression
+#y_train_val_true, y_train_val_pred, y_train_val_binary = safe_cv_evaluation(
+#    X_train_val, y_train_val,
+#    LogisticRegression(max_iter=1000, solver="lbfgs"),  # or use your model
+#    best_params,
+#    cv_splits=4,
+#    random_state=0,
+#    threshold=best_params.get("threshold", 0.5)
+#)
 
 # %% PLOT MODEL CV RESULT
 threshold = best_params.get("threshold", 0.5)
