@@ -29,8 +29,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO03_EXP07_D8_D3"
-selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
+selected_dataset = "BIO03_EXP08_FE"
+selected_model = "Logistic" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -41,13 +41,13 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 0  # Reproducibility
+seed = 42  # Reproducibility
 save_plot = False
-max_evals = 30 # number of evaluation round in hyperopt
+max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 10
-nb_feat_max = 20
+nb_feat_max = 15
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
@@ -59,10 +59,10 @@ preprocessing_param = {
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
-    "STAND": {"do_standardize": False},
+    "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 5,
+        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 1,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -92,8 +92,8 @@ feature_eng_param = {
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.25,
-    "cv_type" :"LOO",# cy_type can be LOO, STRAT, KFOLD
+    "test_size" : 0.5,
+    "cv_type" :"STRAT",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
     "shuffle":True,
     "seed":seed}
@@ -115,6 +115,10 @@ elif selected_dataset == "BIO03" or selected_dataset == "BIO03_EXP07_D8" or sele
     label_name = ["Arrested", "Developped"]
 elif selected_dataset == "EXP06_07" :
     label_name = ["Immature", "Mature"]
+elif selected_dataset == "BIO03_EXP08_FE":
+    label_name = ["Early Blasto", "Fully Exp Blasto"]
+elif selected_dataset == "BIO03_EXP08_H":
+    label_name = ["Not hatched", "Hatched"]
 elif selected_dataset == "ML_test":
     label_name = ["Class0", "Class1"]
 
@@ -248,9 +252,15 @@ if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_
 # if we want to see the effect of the data transformation
 if preprocessing_param["check_transform"] is True:
     x_trans, y_trans, _, _ = preprocess_data(X_original, y_original,preprocessing_param=preprocessing_param)
-    plot_UMAP(x_trans, y_trans, label_name=label_name, seed=seed,save_path=f"results/UMAP_data_{save_name}.png",save_plot=save_plot)
+    plot_UMAP(x_trans, y_trans, label_name=label_name, seed=seed,save_path=f"results/UMAP_full_data_{save_name}.png",save_plot=save_plot)
     plot_PCA(x_trans, y_trans, label_name=label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
-    plot_TSNE(x_trans, y_trans, label_name=label_name, seed=seed, save_path=f"results/t-sne_data_{save_name}.png", save_plot=save_plot)
+    plot_TSNE(x_trans, y_trans, label_name=label_name, seed=seed, save_path=f"results/t-sne_full_data_{save_name}.png", save_plot=save_plot)
+# then plot the train only figures
+    X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
+    x_trans_train_val, y_trans_train_val, _, _ = preprocess_data(X_train_val, y_train_val,preprocessing_param=preprocessing_param)
+    #plot_UMAP(x_trans_train_val, y_trans_train_val, label_name=label_name, seed=seed,save_path=f"results/UMAP_train_val_data_{save_name}.png",save_plot=save_plot)
+    plot_PCA(x_trans_train_val, y_trans_train_val, label_name=label_name,save_path=f"results/PCA_first_two_PC_train_val_data_{save_name}.png", save_plot=save_plot)
+    #plot_TSNE(x_trans_train_val, y_trans_train_val, label_name=label_name, seed=seed, save_path=f"results/t-sne_train_val_data_{save_name}.png", save_plot=save_plot)
 else:
     plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
     plot_PCA(X_original,y_original,label_name=label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
