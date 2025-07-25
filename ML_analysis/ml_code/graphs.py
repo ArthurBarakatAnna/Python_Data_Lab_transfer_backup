@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from dask.core import preorder_traversal
 from sklearn.metrics import roc_curve,roc_auc_score
 import seaborn as sns
@@ -10,6 +12,7 @@ import matplotlib.pyplot as plt
 import umap.umap_ as umap
 import lightgbm as lgb
 from sklearn.manifold import TSNE
+import copy
 
 plt.rcParams.update({
     'font.family': 'Calibri',
@@ -154,6 +157,7 @@ def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_n
     """
 
     # Preprocess data
+    preprocessing_param = copy.deepcopy((preprocessing_param)) # we deactivate smote for the plot only, otherwise we would have synth points the plot
     preprocessing_param["SMOTE"]["do_SMOTE"] = False
     X, y, _,_ = preprocess_data(X, y, preprocessing_param)
 

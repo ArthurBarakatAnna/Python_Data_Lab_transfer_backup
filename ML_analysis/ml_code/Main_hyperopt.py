@@ -30,7 +30,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP08_FE"
-selected_model = "Logistic" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
+selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -47,22 +47,22 @@ max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 10
-nb_feat_max = 15
+nb_feat_max = 16
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
-              "smote_k_neighbors": 4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": True,
+              "smote_k_neighbors":2}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
+    "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 1,
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 2,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -92,7 +92,7 @@ feature_eng_param = {
 # split and cv parameters
 split_cv_param = {
     "split_type" : "stratified", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.5,
+    "test_size" : 0.3,
     "cv_type" :"STRAT",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
     "shuffle":True,
@@ -345,7 +345,7 @@ plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve On T
 
 # retrain the model on the whole dataset for SHAP
 # use only standardise and PCA
-preprocessing_param["SMOTE"]["do_SMOTE"] = False
+#preprocessing_param["SMOTE"]["do_SMOTE"] = True
 
 if split_cv_param.get("split_type") is not None:
     X_train, y_train, X_test_prepro,_ = preprocess_data(X_train_val,y_train_val,preprocessing_param,X_test=X_test)
@@ -359,8 +359,16 @@ else:
 
 # Run SHAP on the final trained model
 if selected_model != "Lightgbm":
-    feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-    _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+    if preprocessing_param["SMOTE"]["do_SMOTE"] == True:
+        preprocessing_param["SMOTE"]["do_SMOTE"] = False
+        X_train_real, _, _, _ = preprocess_data(X_train_val, y_train_val, preprocessing_param)
+        feature_ranking = plot_shap_summary(model, X_train_real, feat_names=feature_names, model_type=model_type,
+                                            save_path=f"results/shap_summary_{save_name}.png", save_plot=save_plot)
+        _ = plot_shap_bar(model, X_train_real, feat_names=feature_names, model_type=model_type,
+                          save_path=f"results/shap_bar_{save_name}.png")
+    else:
+        feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
+        _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
 #plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
 # warning, this plot prevents others to open for an unkown reason, so make it the last one
 #plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)
