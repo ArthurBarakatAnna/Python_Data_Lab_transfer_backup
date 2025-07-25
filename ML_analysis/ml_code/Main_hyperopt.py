@@ -42,7 +42,7 @@ print(f"Starting fold processing at {time.time()}")
 # %% SETUP PARAMETERS
 # Set parameters
 seed = 42  # Reproducibility
-save_plot = False
+save_plot = True
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
@@ -55,7 +55,7 @@ nb_datapoints = X_original.shape[0]
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors":2}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": False,
+    "PCA" : {"do_PCA": True,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
@@ -257,9 +257,13 @@ if preprocessing_param["check_transform"] is True:
     plot_TSNE(x_trans, y_trans, label_name=label_name, seed=seed, save_path=f"results/t-sne_full_data_{save_name}.png", save_plot=save_plot)
 # then plot the train only figures
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
-    x_trans_train_val, y_trans_train_val, _, _ = preprocess_data(X_train_val, y_train_val,preprocessing_param=preprocessing_param)
+    x_trans_train_val, y_trans_train_val, X_trans_test, _ = preprocess_data(X_train_val, y_train_val,preprocessing_param=preprocessing_param, X_test=X_test)
+    X_con = np.concatenate((x_trans_train_val, X_trans_test))
+    Y_con = np.concatenate((y_trans_train_val,y_test_true))
     #plot_UMAP(x_trans_train_val, y_trans_train_val, label_name=label_name, seed=seed,save_path=f"results/UMAP_train_val_data_{save_name}.png",save_plot=save_plot)
-    plot_PCA(x_trans_train_val, y_trans_train_val, label_name=label_name,save_path=f"results/PCA_first_two_PC_train_val_data_{save_name}.png", save_plot=save_plot)
+    # check the difference between train PCA and then test modified to PC. This plot illustrate how the test set actually right in the middle of the prediction, and thus fails to work
+    plot_PCA(x_trans_train_val, y_trans_train_val, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
+    plot_PCA(X_con, Y_con, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
     #plot_TSNE(x_trans_train_val, y_trans_train_val, label_name=label_name, seed=seed, save_path=f"results/t-sne_train_val_data_{save_name}.png", save_plot=save_plot)
 else:
     plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
