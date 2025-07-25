@@ -27,6 +27,13 @@ def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
         X_test: Validation data
         with selected modifications
     """
+    # Standardize
+    if preprocessing_param["STAND"]["do_standardize"]:
+        scaler = StandardScaler()
+        X_train = scaler.fit_transform(X_train)
+        if X_test is not None:
+            X_test = scaler.transform(X_test)
+
     # Apply SMOTE
     if preprocessing_param["SMOTE"]["do_SMOTE"]:
         # Compute a SMOTE instance
@@ -34,12 +41,7 @@ def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
                       k_neighbors=preprocessing_param["SMOTE"]["smote_k_neighbors"])
         X_train, y_train = smote.fit_resample(X_train, y_train)
 
-    # Standardize
-    if preprocessing_param["STAND"]["do_standardize"]:
-        scaler = StandardScaler()
-        X_train = scaler.fit_transform(X_train)
-        if X_test is not None:
-            X_test = scaler.transform(X_test)
+
 
     # OPLS (supervised denoising)
     if preprocessing_param.get("OPLS", {}).get("do_OPLS", False):

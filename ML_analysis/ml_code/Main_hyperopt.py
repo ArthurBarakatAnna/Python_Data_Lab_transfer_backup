@@ -29,8 +29,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO03_EXP08_FE"
-selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
+selected_dataset = "BIO03_EXP08_H"
+selected_model = "SVM" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -41,28 +41,28 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 42  # Reproducibility
+seed = 0  # Reproducibility
 save_plot = True
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 10
-nb_feat_max = 16
+nb_feat_max = 10
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
-              "smote_k_neighbors":2}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": True,
+              "smote_k_neighbors":4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
+    "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
         "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 2,
+        "n_components": 3,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -262,8 +262,8 @@ if preprocessing_param["check_transform"] is True:
     Y_con = np.concatenate((y_trans_train_val,y_test_true))
     #plot_UMAP(x_trans_train_val, y_trans_train_val, label_name=label_name, seed=seed,save_path=f"results/UMAP_train_val_data_{save_name}.png",save_plot=save_plot)
     # check the difference between train PCA and then test modified to PC. This plot illustrate how the test set actually right in the middle of the prediction, and thus fails to work
-    plot_PCA(x_trans_train_val, y_trans_train_val, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
-    plot_PCA(X_con, Y_con, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
+    #plot_PCA(x_trans_train_val, y_trans_train_val, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
+    #plot_PCA(X_con, Y_con, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
     #plot_TSNE(x_trans_train_val, y_trans_train_val, label_name=label_name, seed=seed, save_path=f"results/t-sne_train_val_data_{save_name}.png", save_plot=save_plot)
 else:
     plot_UMAP(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/UMAP_data_{save_name}.png", save_plot=save_plot)
