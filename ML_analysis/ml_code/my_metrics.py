@@ -9,6 +9,8 @@ from sklearn.metrics import matthews_corrcoef
 import mlflow
 import numpy as np
 from sklearn.metrics import mean_squared_error, accuracy_score
+from sklearn.utils import resample
+from tqdm import tqdm
 
 #from graphs import *
 
@@ -53,7 +55,7 @@ def compute_single_classification_metric(y_true,y_pred,selected_optim_param,thre
         fnr = (fnr_npv := compute_fnr_npv(y_true, y_pred_binary))[0] # fnr_npv := (walrus operator) is giving the result of the function. then splice [0],[1]
         npv = fnr_npv[1]
     except ValueError:
-        fnr = np.nan;npv = np.nan;
+        fnr = np.nan;npv = np.nan
     # instead of if-else logic, go with dict, cleaner
     metrics_dict = {
         "acc": accuracy_score(y_true, y_pred_binary),
@@ -87,7 +89,7 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
         dict: A dictionary containing all computed metrics.
     """
     # some metrics requires proba instead of binary classification
-    y_test_pred_binary = [1 if pred >= threshold else 0 for pred in all_y_pred]
+    y_test_pred_binary = np.array([1 if pred >= threshold else 0 for pred in all_y_pred])
 
     # Compute final performance metrics
     final_accuracy = accuracy_score(all_y_true, y_test_pred_binary)
@@ -111,12 +113,13 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
         "F1-score": final_f1,
         "Math corr coeff (MCC)": final_mcc
     }
+    """
     if print_metrics:
         # Print Final Model Performance
         print("\nFinal Model Performance:")
         for metric, value in metrics_dict.items():
             print(f"{metric}: {value:.4f}")
-
+    """
     """
     # Log metrics to MLflow
     global mlflow_active
@@ -128,7 +131,46 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
             print(f"MLflow logging failed: {e}")
     """
 
-    return metrics_dict
+    # Bootstrapping for 95% CIs
+    CI_metrics = {key: [] for key in metrics_dict.keys()}
+    n_boostrap = 5000
+
+    for i in tqdm(range(n_boostrap), desc="Bootstrapping"):
+
+        # Resample indices with replacement
+        idx = resample(np.arange(len(all_y_true)), replace = True)
+        y_true_bs = all_y_true[idx]
+        y_pred_bs = all_y_pred[idx]
+        y_pred_binary_bs = y_test_pred_binary[idx]
+
+        # Recompute the metrics with boostrap
+        CI_metrics["Accuracy"].append(accuracy_score(y_true_bs, y_pred_binary_bs))
+        CI_metrics["Balanced Accuracy"].append(balanced_accuracy_score(y_true_bs, y_pred_binary_bs))
+        CI_metrics["AUC"].append(roc_auc_score(y_true_bs, y_pred_bs))
+        recall = recall_score(y_true_bs, y_pred_binary_bs, zero_division=0)
+        precision = precision_score(y_true_bs, y_pred_binary_bs, zero_division=0)
+        f1 = (2 * precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
+        CI_metrics["Sensitivity"].append(recall)
+        CI_metrics["Precision"].append(precision)
+        CI_metrics["F1-score"].append(f1)
+        fnr_value_bs, npv_value_bs = compute_fnr_npv(y_true_bs, y_pred_binary_bs)
+        CI_metrics["NPV"].append(npv_value_bs)
+        CI_metrics["FNR"].append(fnr_value_bs)
+        CI_metrics["Math corr coeff (MCC)"].append(matthews_corrcoef(y_true_bs, y_pred_binary_bs))
+
+    # compute the 2.5 and 97.5 percentile of CI
+    ci_dict = {}
+    for metric,value in CI_metrics.items():
+        lower_CI, upper_CI = np.percentile(value, [2.5, 97.5])
+        ci_dict[metric] = (lower_CI, upper_CI)
+
+    if print_metrics:
+        print("\nFinal Model Performance with 95% CI (bootstrap):")
+        for metric, value in metrics_dict.items():
+            ci_low, ci_high = ci_dict[metric]
+            print(f"{metric}: {value:.4f}     (95% CI: {ci_low:.4f} – {ci_high:.4f})")
+
+    return metrics_dict,ci_dict
 
 
 def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_permutation=5000,selected_metric="Accuracy",
