@@ -9,6 +9,7 @@ from utility import *
 from ML_models import *
 from sklearn.model_selection import train_test_split
 from sklearn.base import clone
+import numpy as np
 
 def get_train_test_splits(X, y, split_param):
     """
@@ -33,7 +34,7 @@ def get_train_test_splits(X, y, split_param):
         raise ValueError(f" undefined split type: {split_param['split_type']}")
     return X_train, X_test, y_train, y_test
 
-def get_cv_splits(X, y=None, cv_param=None):
+def get_cv_splits(X, y=None, cv_param=None,task = None):
     """
     Generate cross-validation splits.
 
@@ -47,7 +48,7 @@ def get_cv_splits(X, y=None, cv_param=None):
     """
     if cv_param["cv_type"] == "LOO":
         cv = LeaveOneOut()
-    elif cv_param["cv_type"] == "STRAT":
+    elif cv_param["cv_type"] == "STRAT" and task == "classification":
         if y is None:
             raise ValueError("StratifiedKFold requires 'y'. Please provide target labels.")
         cv = StratifiedKFold(n_splits=cv_param["n_folds"],shuffle=cv_param["shuffle"], random_state=cv_param["seed"])
@@ -57,7 +58,7 @@ def get_cv_splits(X, y=None, cv_param=None):
     return list(cv.split(X, y))
 
 
-def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param):
+def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param,task="classification"):
     """
     Perform Cross-Validation with cloned model and sorted index-safe aggregation.
 
@@ -68,11 +69,12 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
         best_params (dict): Optimized hyperparameters (may include 'threshold').
         preprocessing_param (dict): Preprocessing parameters.
         cv_param (dict): Info about CV type, seed, number of folds, shuffle, etc.
+        task (str): Either "classification" or "regression".
 
     Returns:
         np.ndarray: y_true (original order), y_pred (probabilities), y_pred_binary (0/1)
     """
-    splits = get_cv_splits(X, y, cv_param)
+    splits = get_cv_splits(X, y, cv_param,task)
     threshold = best_params.get("threshold", 0.5)
 
     results = []
@@ -85,17 +87,19 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
         y_train, y_valid = y[train_idx], y[val_idx]
 
         # Preprocess
-        X_train, y_train, X_valid, _ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
+        X_train, y_train, X_valid, _ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid,task = task)
 
         # Train model (clone to ensure independence across folds)
-        model = train_model(selected_model,X_train,y_train,task="classification",
+        if task == "classification":
+            model = train_model(selected_model,X_train,y_train,task=task,
         # version if threshold is a problematic param.
         # model_params={k: v for k, v in best_params.items() if k != "threshold"},threshold=threshold
-        model_params=best_params,threshold=threshold
-        )
+            model_params=best_params,threshold=threshold)
+        elif task == "regression":
+            model = train_model(selected_model,X_train,y_train,task=task,model_params=best_params,threshold=None)
 
         # Predict
-        y_pred = make_prediction(model, X_valid, task="classification").ravel()
+        y_pred = make_prediction(model, X_valid, task=task).ravel()
 
         # Store predictions alongside original indices
         for i, idx in enumerate(val_idx):
@@ -105,9 +109,12 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param)
     results.sort(key=lambda x: x[0])
     y_true_full = np.array([r[1] for r in results])
     y_pred_full = np.array([r[2] for r in results])
-    y_pred_binary = (y_pred_full >= threshold).astype(int)
+    if task == "classification":
+        y_pred_binary = (y_pred_full >= threshold).astype(int)
 
-    return y_true_full, y_pred_full, y_pred_binary
+        return y_true_full, y_pred_full, y_pred_binary
+    elif task == "regression":
+        return y_true_full, y_pred_full
 
 
 

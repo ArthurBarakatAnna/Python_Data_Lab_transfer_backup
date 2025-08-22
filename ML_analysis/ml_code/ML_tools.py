@@ -4,8 +4,9 @@ ML_tools.py
 Contains functions using libraries like SHAP, hyperopt to help automatise ML and interpret it
 """
 from model_pipeline import *
+import numpy as np
 #from my_metrics import *
-from my_metrics import compute_single_classification_metric
+from my_metrics import compute_single_classification_metric,compute_single_regression_metric
 from model_pipeline import make_prediction
 import shap
 from hyperopt import  STATUS_OK
@@ -42,45 +43,35 @@ def get_shap_explainer(model, X_train, model_type="tree"):
 def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_param,selected_optim_param):
     """ Function to optimize hyperparameters using LOO-CV """
 
-
-
-    smote = SMOTE(sampling_strategy=1.0, random_state=seed, k_neighbors=preprocessing_param["SMOTE"]["smote_k_neighbors"])
     scores = []
 
     for train_idx, valid_idx in splits:
         X_train, X_valid = X[train_idx], X[valid_idx]
         y_train, y_valid = y[train_idx], y[valid_idx]
 
-        X_train,y_train,X_valid,_ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid)
-        """
-        # Apply SMOTE
-        if preprocessing_param["SMOTE"]["do_SMOTE"]:
-            minority_class_count = np.bincount(y_train).min()
-            if minority_class_count > preprocessing_param["SMOTE"]["smote_k_neighbors"]:
-                X_train, y_train = smote.fit_resample(X_train, y_train)
-            else:
-                print("Skipping SMOTE due to insufficient minority samples.")
+        X_train,y_train,X_valid,_ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid,task=task)
 
-        # Standardization & PCA
-        if preprocessing_param["STAND"]["do_standardize"]:
-            scaler = StandardScaler()
-            X_train = scaler.fit_transform(X_train)
-            X_valid = scaler.transform(X_valid)
-
-        if preprocessing_param["PCA"]["do_PCA"]:
-            pca = PCA(n_components=preprocessing_param["PCA"]["nb_PC"])
-            X_train = pca.fit_transform(X_train)
-            X_valid = pca.transform(X_valid)
-        """
-        threshold = params.get("threshold", 0.5)
-        model = train_model(selected_model, X_train, y_train, task=task, model_params=params, threshold=threshold)
-        # train model and do validation prediction
-        y_valid_pred = make_prediction(model, X_valid, task=task)
         if task == "classification":
+            threshold = params.get("threshold", 0.5)
+            model = train_model(selected_model, X_train, y_train, task=task, model_params=params, threshold=threshold)
+            # train model and do validation prediction
+            y_valid_pred = make_prediction(model, X_valid, task=task)
+            scores.append(compute_single_classification_metric(y_valid, y_valid_pred, selected_optim_param=selected_optim_param,threshold=threshold))
             #y_valid_pred_binary = [1 if pred >= threshold else 0 for pred in y_valid_pred]
             #scores.append(balanced_accuracy_score(y_valid, y_valid_pred_binary))
-            scores.append(compute_single_classification_metric(y_valid, y_valid_pred,selected_optim_param=selected_optim_param, threshold=threshold))
-        else:
-            raise ValueError(f"regression metric not defined for hyperopt")
 
-    return {"loss": -np.mean(scores), "status": STATUS_OK}
+        elif task == "regression":
+            model = train_model(selected_model, X_train, y_train, task=task, model_params=params)
+            # train model and do validation prediction
+            y_valid_pred = make_prediction(model, X_valid, task=task)
+            scores.append(compute_single_regression_metric(y_valid, y_valid_pred, selected_optim_param=selected_optim_param))
+        else:
+            raise NotImplementedError
+    if task == "regression" and (selected_optim_param=="R2" or selected_optim_param=="EVS"):
+        return {"loss": 1-np.mean(scores), "status": STATUS_OK}
+    elif task == "classification":
+        return {"loss": 1-np.mean(scores), "status": STATUS_OK}
+    elif task == "regression" and (selected_optim_param=="RMSE" or selected_optim_param=="MSE" or selected_optim_param=="MAE"):
+        return {"loss": np.mean(scores), "status": STATUS_OK}
+    else:
+        raise NotImplementedError

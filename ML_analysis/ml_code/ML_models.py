@@ -21,7 +21,7 @@ from config import DEFAULT_PARAMS  # Import hyperparameter defaults
 import inspect  # Import inspect module to check function signatures
 
 
-def get_model(model_name, task="classification", model_params=None,seed = 42):
+def get_model(model_name, task=None, model_params=None,seed = 42):
     """
     Initializes the correct model with given hyperparameters for either classification or regression.
 
@@ -35,6 +35,8 @@ def get_model(model_name, task="classification", model_params=None,seed = 42):
     """
     if model_params is None:
         model_params = {}
+    if task != "regression" and task != "classification":
+        raise ValueError(f"Task {task} is not supported.")
 
     # Dictionary-based model selection (classification vs regression versions)
     model_constructors = {
@@ -63,13 +65,11 @@ def get_model(model_name, task="classification", model_params=None,seed = 42):
             "regression": Ridge,
             "classification": Ridge
         },
-        "Logistic": {
-            "regression": LogisticRegression,
-            "classification": LogisticRegression
+        "Logistic": { #model only for classification, despite the name.
+            "classification": LogisticRegression,
         },
         "LinearRegression": {
             "regression": LinearRegression,
-            "classification": LinearRegression
         },
         "KNN": {
             "classification": KNeighborsClassifier
@@ -82,16 +82,13 @@ def get_model(model_name, task="classification", model_params=None,seed = 42):
             "classification": GaussianMixture
         },
         "NB": {
-            "regression": GaussianNB,
             "classification": GaussianNB
         },
         "QDA": {
-            "regression": QuadraticDiscriminantAnalysis,
             "classification": QuadraticDiscriminantAnalysis
         },
 
         "LDA": {
-            "regression": LinearDiscriminantAnalysis,
             "classification": LinearDiscriminantAnalysis
         }
     }
@@ -112,7 +109,7 @@ def get_model(model_name, task="classification", model_params=None,seed = 42):
     final_params = {**default_params, **{k: v for k, v in model_params.items() if k in default_params}}
 
     # Special Case for AdaBoost: Manually create the base estimator it needs, as we cannot give it in default param
-    if model_name == "AdaBoost":
+    if model_name == "AdaBoost" and task == "classification":
         tree_depth = final_params.pop("tree_depth", 2)  # Remove tree_depth from params
         final_params["estimator"] = DecisionTreeClassifier(max_depth=tree_depth)  # Set base estimator
 
@@ -120,6 +117,11 @@ def get_model(model_name, task="classification", model_params=None,seed = 42):
     model_class = model_constructors[model_name][task]
     if "random_state" in inspect.signature(model_class).parameters:
         final_params["random_state"] = seed
+
+    # Special Case for SVM (regression)
+    if model_name == "SVM" and task == "regression":
+        allowed = set(inspect.signature(SVR).parameters)
+        final_params = {k: v for k, v in final_params.items() if k in allowed}
 
     # **final params transforms params = {"n_estimators": 100, "learning_rate": 0.05} into (n_estimators=100, learning_rate=0.05)
     model = model_class(**final_params)

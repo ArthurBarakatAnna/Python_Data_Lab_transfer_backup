@@ -236,28 +236,28 @@ if feature_eng_param.get("do_feat_ENG") is not False:
 if preprocessing_param["OPLS"]["do_OPLS"] is True:
     # redo the split, as this is a supervised method like a bit GP.
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
-    _, _, _, preprocessing_param = preprocess_data(X_train_val, y_train_val, X_test=X_test, preprocessing_param=preprocessing_param)
+    _, _, _, preprocessing_param = preprocess_data(X_train_val, y_train_val, X_test=X_test, preprocessing_param=preprocessing_param,task=task)
 
 # %% check feature-label relationship and how distinguishable classes are
 corr,sorted_idx = computed_biserial_correlation(X_original,y_original,feature_names)
-_,y_train_val,_,preprocessing_param= preprocess_data(X_train_val,y_train_val,X_test = X_test, preprocessing_param=preprocessing_param)
+_,y_train_val,_,preprocessing_param= preprocess_data(X_train_val,y_train_val,X_test = X_test, preprocessing_param=preprocessing_param,task=task)
 #print(np.std(x_original_pre, axis=0),np.std(X_original, axis=0),np.std(y_original),np.std(y_original_pre))
 #computed_biserial_correlation(x_original_pre,y_original_pre,feature_names)
 
 # create a name for these plots
-save_name = generate_save_name(selected_dataset)
+save_name = generate_save_name(selected_dataset,task=task)
 if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_OPLS"]:
     plot_OPLS(preprocessing_param,y_train_val,label_name=label_name ,title="OPLS-DA score plot", save_path="results/OPLS_dimension_reduction.png",save_plot=False)
 
 # if we want to see the effect of the data transformation
 if preprocessing_param["check_transform"] is True:
-    x_trans, y_trans, _, _ = preprocess_data(X_original, y_original,preprocessing_param=preprocessing_param)
+    x_trans, y_trans, _, _ = preprocess_data(X_original, y_original,preprocessing_param=preprocessing_param,task=task)
     plot_UMAP(x_trans, y_trans, label_name=label_name, seed=seed,save_path=f"results/UMAP_full_data_{save_name}.png",save_plot=save_plot)
     plot_PCA(x_trans, y_trans, label_name=label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
     plot_TSNE(x_trans, y_trans, label_name=label_name, seed=seed, save_path=f"results/t-sne_full_data_{save_name}.png", save_plot=save_plot)
 # then plot the train only figures
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
-    x_trans_train_val, y_trans_train_val, X_trans_test, _ = preprocess_data(X_train_val, y_train_val,preprocessing_param=preprocessing_param, X_test=X_test)
+    x_trans_train_val, y_trans_train_val, X_trans_test, _ = preprocess_data(X_train_val, y_train_val,preprocessing_param=preprocessing_param, X_test=X_test,task = task)
     X_con = np.concatenate((x_trans_train_val, X_trans_test))
     Y_con = np.concatenate((y_trans_train_val,y_test_true))
     #plot_UMAP(x_trans_train_val, y_trans_train_val, label_name=label_name, seed=seed,save_path=f"results/UMAP_train_val_data_{save_name}.png",save_plot=save_plot)
@@ -294,7 +294,7 @@ else:
     X_train_val = X_original; y_train_val = y_original
 
 # add y in case you do strat cv split.
-splits = get_cv_splits(X=X_train_val,y=y_train_val, cv_param=split_cv_param)
+splits = get_cv_splits(X=X_train_val,y=y_train_val, cv_param=split_cv_param,task=task)
 
 
 # %% RUN HYPEROPT
@@ -308,7 +308,7 @@ print("Best Hyperparameters:", best_params)
 # this line is to remove/add if you remove threshold from hyperparam selection
 #best_params["threshold"] = 0.3
 # %% MODEL TRAINING WITH CV
-y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param)
+y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param,task=task)
 
 
 # %% PLOT MODEL CV RESULT
@@ -320,7 +320,7 @@ final_conf_matrix = confusion_matrix(y_train_val_true, y_train_val_binary, label
 metrics = compute_and_print_classification_metrics(y_train_val_true, y_train_val_pred, threshold,print_metrics=True)
 
 ### DISPLAY Model Performance
-save_name = generate_save_name(selected_dataset, selected_model, best_params)
+save_name = generate_save_name(selected_dataset, selected_model, best_params,task=task)
 
 
 # Display and save Final Confusion Matrix
@@ -352,12 +352,12 @@ plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve On T
 #preprocessing_param["SMOTE"]["do_SMOTE"] = True
 
 if split_cv_param.get("split_type") is not None:
-    X_train, y_train, X_test_prepro,_ = preprocess_data(X_train_val,y_train_val,preprocessing_param,X_test=X_test)
+    X_train, y_train, X_test_prepro,_ = preprocess_data(X_train_val,y_train_val,preprocessing_param,X_test=X_test,task=task)
     # Train and predict using the selected model
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params)
     y_test_pred = make_prediction(model, X_test_prepro, task="classification")
 else:
-    X_train, y_train, _ ,_= preprocess_data(X_train_val, y_train_val, preprocessing_param)
+    X_train, y_train, _ ,_= preprocess_data(X_train_val, y_train_val, preprocessing_param,task=task)
     # Train and predict using the selected model
     model = train_model(selected_model, X_train, y_train, task="classification", model_params=best_params)
 
@@ -365,7 +365,7 @@ else:
 if selected_model != "Lightgbm":
     if preprocessing_param["SMOTE"]["do_SMOTE"] == True:
         preprocessing_param["SMOTE"]["do_SMOTE"] = False
-        X_train_real, _, _, _ = preprocess_data(X_train_val, y_train_val, preprocessing_param)
+        X_train_real, _, _, _ = preprocess_data(X_train_val, y_train_val, preprocessing_param,task=task)
         feature_ranking = plot_shap_summary(model, X_train_real, feat_names=feature_names, model_type=model_type,
                                             save_path=f"results/shap_summary_{save_name}.png", save_plot=save_plot)
         _ = plot_shap_bar(model, X_train_real, feat_names=feature_names, model_type=model_type,

@@ -4,13 +4,14 @@ my_metrics.py
 Contains functions to compute performance metrics for models.
 """
 from sklearn.metrics import  confusion_matrix
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score, explained_variance_score
 from sklearn.metrics import accuracy_score, roc_auc_score, recall_score, precision_score, balanced_accuracy_score,f1_score
 from sklearn.metrics import matthews_corrcoef
 import mlflow
 import numpy as np
-from sklearn.metrics import mean_squared_error, accuracy_score
 from sklearn.utils import resample
 from tqdm import tqdm
+from model_pipeline import make_prediction
 
 #from graphs import *
 
@@ -74,6 +75,37 @@ def compute_single_classification_metric(y_true,y_pred,selected_optim_param,thre
 
     return metrics_dict[selected_optim_param]
 
+def compute_single_regression_metric(y_true, y_pred, selected_optim_param):
+    """
+    Computes metric performance for a regression model and returns the selected one.
+
+    Args:
+        y_true (array-like): Ground truth targets.
+        y_pred (array-like): Model predictions (continuous).
+        selected_optim_param (str): Selected optimization metric. One of "rmse","mse", "mae", "r2", "evs"
+
+    Returns:
+        float: the score requested for optimization.
+               Note: RMSE/MSE/MAE (smaller is better), R2/EVS (larger is better).
+    """
+
+    # Dict-based selection (propre et extensible)
+    metrics_dict = {
+        "RMSE": float(np.sqrt(mean_squared_error(y_true, y_pred))),
+        "MSE": float(mean_squared_error(y_true, y_pred)),
+        "MAE":  float(mean_absolute_error(y_true, y_pred)),
+        "R": np.sqrt(float(r2_score(y_true, y_pred))),
+        "R2":   float(r2_score(y_true, y_pred)),
+        "EVS":  float(explained_variance_score(y_true, y_pred)),
+    }
+
+    if selected_optim_param not in metrics_dict:
+        raise ValueError(
+            f"Metric '{selected_optim_param}' is not supported. "
+            f"Use one of: {list(metrics_dict.keys())}"
+        )
+
+    return metrics_dict[selected_optim_param]
 
 def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,print_metrics=False):
     """
@@ -172,6 +204,79 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
 
     return metrics_dict,ci_dict
 
+def compute_and_print_regression_metrics(all_y_true, all_y_pred,print_metrics=False):
+    """
+    Computes and prints final performance metrics for a regression model.
+
+    Args:
+        all_y_true (array-like): Ground truth labels.
+        all_y_pred (array-like): Model's probability predictions or continuous outputs.
+
+    Returns:
+        dict: A dictionary containing all computed metrics.
+    """
+
+
+    # Store metrics in a dictionary
+    metrics_dict = {
+        "RMSE": float(np.sqrt(mean_squared_error(all_y_true, all_y_pred))),
+        "MSE": float(mean_squared_error(all_y_true, all_y_pred)),
+        "MAE":  float(mean_absolute_error(all_y_true, all_y_pred)),
+        "R": np.sqrt(float(r2_score(all_y_true, all_y_pred))),
+        "R2":   float(r2_score(all_y_true, all_y_pred)),
+        "EVS":  float(explained_variance_score(all_y_true, all_y_pred)),
+    }
+
+    """
+    if print_metrics:
+        # Print Final Model Performance
+        print("\nFinal Model Performance:")
+        for metric, value in metrics_dict.items():
+            print(f"{metric}: {value:.4f}")
+    """
+    """
+    # Log metrics to MLflow
+    global mlflow_active
+    if mlflow_active:
+        try:
+            for metric, value in metrics_dict.items():
+                mlflow.log_metric(metric, value)
+        except Exception as e:
+            print(f"MLflow logging failed: {e}")
+    """
+
+    # Bootstrapping for 95% CIs
+    CI_metrics = {key: [] for key in metrics_dict.keys()}
+    n_boostrap = 5000
+
+    for i in tqdm(range(n_boostrap), desc="Bootstrapping"):
+
+        # Resample indices with replacement
+        idx = resample(np.arange(len(all_y_true)), replace = True)
+        y_true_bs = all_y_true[idx]
+        y_pred_bs = all_y_pred[idx]
+
+        # Recompute the metrics with boostrap
+        CI_metrics["RMSE"].append(float(np.sqrt(mean_squared_error(y_true_bs, y_pred_bs))))
+        CI_metrics["MSE"].append(float(mean_squared_error(y_true_bs, y_pred_bs)))
+        CI_metrics["MAE"].append(float(mean_absolute_error(y_true_bs, y_pred_bs)))
+        CI_metrics["R"].append(np.sqrt(float(r2_score(y_true_bs, y_pred_bs))))
+        CI_metrics["R2"].append(float(r2_score(y_true_bs, y_pred_bs)))
+        CI_metrics["EVS"].append(float(explained_variance_score(y_true_bs, y_pred_bs)))
+
+    # compute the 2.5 and 97.5 percentile of CI
+    ci_dict = {}
+    for metric,value in CI_metrics.items():
+        lower_CI, upper_CI = np.percentile(value, [2.5, 97.5])
+        ci_dict[metric] = (lower_CI, upper_CI)
+
+    if print_metrics:
+        print("\nFinal Model Performance with 95% CI (bootstrap):")
+        for metric, value in metrics_dict.items():
+            ci_low, ci_high = ci_dict[metric]
+            print(f"{metric}: {value:.4f}     (95% CI: {ci_low:.4f} – {ci_high:.4f})")
+
+    return metrics_dict,ci_dict
 
 def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_permutation=5000,selected_metric="Accuracy",
                                   task=None,threshold=None):
@@ -215,9 +320,11 @@ def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_
         y_pred_shuffled = make_prediction(model, X_test, task=task)  # Predict using unchanged X_test
 
         if task == "regression":
-            score_rand[rand] = mean_squared_error(y_true_shuffled, y_pred_shuffled, squared=False)  # Compute RMSE
+            #score_rand[rand] = mean_squared_error(y_true_shuffled, y_pred_shuffled, squared=False)  # Compute RMSE
+            #(metrics_dict,ci_dict) = compute_and_print_regression_metrics(y_true_shuffled, y_pred_shuffled,print_metrics=False)
+            score_rand[rand] = compute_single_regression_metric(y_true_shuffled, y_pred_shuffled, selected_metric)
         else:  # Classification
-            metrics_dict = compute_and_print_classification_metrics(y_true_shuffled, y_pred_shuffled, threshold,print_metrics=False)
+            (metrics_dict,ci_dict) = compute_and_print_classification_metrics(y_true_shuffled, y_pred_shuffled, threshold,print_metrics=False)
             score_rand[rand] = metrics_dict[selected_metric]
 
         if rand % 1000 == 0 and rand != 0:
@@ -227,10 +334,10 @@ def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_
     limit2 = np.percentile(score_rand, 95)
 
     #Check significance
-    if (task == "regression" and true_score < limit1) or (task == "classification" and true_score > limit2):
+    if (task == "regression" and true_score < limit1) or (task == "regression" and true_score > limit2) or (task == "classification" and true_score > limit2):
         print("\033[1m" + "\n MODEL ACHIEVED SIGNIFICANCE" + "\033[0m")
         print(f"True Score: {true_score:.4f} | 5th Percentile: {limit1:.4f} | 95th Percentile: {limit2:.4f}")
     else:
         print("\n Model is " + "\033[1m" + "NOT" + "\033[0m"+" significant")
         print(f"5th Percentile: {limit1:.4f} | True Score: {true_score:.4f} | 95th Percentile: {limit2:.4f}")
-    return score_rand
+    return score_rand, limit1, limit2

@@ -10,7 +10,7 @@ from pyopls import OPLS
 import numpy as np
 import umap.umap_ as umap
 
-def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
+def preprocess_data(X_train,y_train,preprocessing_param,X_test=None,task = None):
     """
     Select apply different transformations based on preprocessing parameters.
     Note that the test set could be a validation set, depending on what you feed the function. both works
@@ -35,11 +35,12 @@ def preprocess_data(X_train,y_train,preprocessing_param,X_test=None):
             X_test = scaler.transform(X_test)
 
     # Apply SMOTE
-    if preprocessing_param["SMOTE"]["do_SMOTE"]:
-        # Compute a SMOTE instance
-        smote = SMOTE(sampling_strategy=1.0, random_state=preprocessing_param["SEED"],
-                      k_neighbors=preprocessing_param["SMOTE"]["smote_k_neighbors"])
-        X_train, y_train = smote.fit_resample(X_train, y_train)
+    if task == "classification":
+        if preprocessing_param["SMOTE"]["do_SMOTE"]:
+            # Compute a SMOTE instance
+            smote = SMOTE(sampling_strategy=1.0, random_state=preprocessing_param["SEED"],
+                        k_neighbors=preprocessing_param["SMOTE"]["smote_k_neighbors"])
+            X_train, y_train = smote.fit_resample(X_train, y_train)
 
 
 

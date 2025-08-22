@@ -785,4 +785,160 @@ def plot_lightgbm_feature_importance(model, feature_names,title="LightGBM Featur
     plt.show(block=False)
     return top_features, top_feature_indices
 
+def plot_prediction_CI(y_true, y_pred, title="Prediction vs True (with CI)", save_path="results/plot_prediction_CI.png", save_plot=False):
+    """
+    Plot prediction vs true values with confidence interval using seaborn's jointplot.
 
+
+    Args:
+    y_true (array-like): True target values.
+    y_pred (array-like): Predicted target values.
+    title (str): Title of the plot.
+    save_path (str): Path to save the plot.
+    save_plot (bool): Whether to save the plot.
+    """
+    sns.set(style="white", font="Calibri", font_scale=1.4)
+    g = sns.jointplot(x=y_true, y=y_pred, kind="reg", height=6, line_kws={"color": "#B3348B"}, scatter_kws={"color": "#6AA0E1","edgecolor": "black","linewidth": 0.5,"alpha": 1.0},
+                      marginal_kws={"color": "#6AA0E1","alpha": 1.0, "fill": True})
+    g.set_axis_labels("True Values", "Predicted Values")
+    plt.suptitle(title, fontsize=16)
+    plt.tight_layout()
+    plt.subplots_adjust(top=0.95)
+
+
+    if save_plot:
+        base_dir = "../results"
+        sub_dir = "Regression_plots"
+        os.makedirs(os.path.join(base_dir, sub_dir), exist_ok=True)
+        save_path = os.path.join(base_dir, sub_dir, os.path.basename(save_path))
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+
+
+    plt.show(block=False)
+
+
+
+
+def plot_residuals(y_true, y_pred, title="Residual Plot",save_path="results/residual_plot.png", save_plot=False):
+    """
+    Plot residuals (y_true - y_pred) vs predicted values.
+
+
+    Args:
+    y_true (array-like): True values.
+    y_pred (array-like): Predicted values.
+    title (str): Title of the plot.
+    save_path (str): Path to save the plot.
+    save_plot (bool): Whether to save the plot.
+    """
+    residuals = y_true - y_pred
+
+
+    plt.figure(figsize=(6, 5))
+    plt.scatter(y_pred, residuals, alpha=1,color='#6AA0E1', edgecolors='black',s=80)
+    plt.axhline(0, color='#B3348B', linestyle='--', linewidth=2)
+    plt.xlabel("Predicted Values")
+    plt.ylabel("Residuals")
+    plt.title(title)
+    plt.grid(True, linestyle='dotted', alpha=0.6)
+    plt.tight_layout()
+
+
+    if save_plot:
+        base_dir = "../results"
+        sub_dir = "Regression_error_plots"
+        os.makedirs(os.path.join(base_dir, sub_dir), exist_ok=True)
+        save_path = os.path.join(base_dir, sub_dir, os.path.basename(save_path))
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+
+
+    plt.show(block=False)
+
+
+
+
+def plot_error_distribution(y_true, y_pred, title="Error Distribution",
+                            save_path="results/error_distribution.png", save_plot=False):
+    """
+    Plot the distribution of errors (residuals) as a histogram with KDE.
+
+    Args:
+        y_true (array-like): True values.
+        y_pred (array-like): Predicted values.
+        title (str): Title of the plot.
+        save_path (str): Path to save the plot.
+        save_plot (bool): Whether to save the plot.
+    """
+    errors = y_true - y_pred
+
+    plt.figure(figsize=(6, 5))
+    ax = sns.histplot(errors, kde=True, bins=30,alpha=1.0, color="#6AA0E1", edgecolor="black")
+
+    # Change the color of the KDE line manually
+    for line in ax.lines:
+        line.set_color("#B3348B")
+        line.set_linewidth(2)
+
+    plt.axvline(0, color='#B3348B', linestyle='--', linewidth=2)
+    plt.xlabel("Prediction Error")
+    plt.ylabel("Frequency")
+    plt.title(title)
+    plt.grid(True, linestyle='dotted', alpha=0.6)
+    plt.tight_layout()
+
+    if save_plot:
+        base_dir = "../results"
+        sub_dir = "Regression_error_plots"
+        os.makedirs(os.path.join(base_dir, sub_dir), exist_ok=True)
+        save_path = os.path.join(base_dir, sub_dir, os.path.basename(save_path))
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+
+    plt.show(block=False)
+
+
+def plot_permutation_distribution(score_rand,limit5,limit95, true_score, selected_metric="RMSE", title="Permutation Test - Null Distribution",save_path="results/permutation_test_distribution.png", save_plot=False):
+    """
+    Plot the permutation test null distribution as a histogram and mark the true score.
+
+
+    Args:
+    score_rand (array-like): Distribution of scores from label permutations.
+    true_score (float): True model performance score.
+    limit5 (float): 5th percentile
+    limit95 (float): 95th percentile
+    selected_metric (str): Metric name to display on axis.
+    title (str): Title of the plot.
+    save_path (str): Path to save the plot.
+    save_plot (bool): Whether to save the plot.
+    """
+
+
+    plt.figure(figsize=(6, 5))
+    ax = sns.histplot(score_rand, bins=30, color="#6AA0E1", edgecolor="black", alpha=1.0)
+
+
+    # Line for true score
+    plt.axvline(true_score, color='#B3348B', linewidth=3,label=f"True {selected_metric}: {true_score:.4f}")
+
+    # Line for 5th score
+    plt.axvline(limit5, color='#B59B87', linestyle='--', linewidth=2,label="95th percentile")
+
+    # Line for 95th score
+    plt.axvline(limit95, color='#B59B87', linestyle='--', linewidth=2,label="5th percentile")
+    plt.xlabel(f"{selected_metric} Score")
+    plt.ylabel("Frequency")
+    plt.title(title)
+    plt.legend(loc='upper right')
+    plt.grid(True, linestyle='dotted', alpha=0.6)
+    plt.tight_layout()
+
+
+    if save_plot:
+        base_dir = "../results"
+        sub_dir = "Significance_test_plots"
+        os.makedirs(os.path.join(base_dir, sub_dir), exist_ok=True)
+        save_path = os.path.join(base_dir, sub_dir, os.path.basename(save_path))
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+
+
+    plt.show(block=False)

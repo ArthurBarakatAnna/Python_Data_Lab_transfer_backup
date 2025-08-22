@@ -16,7 +16,9 @@ DATA_PATH = {
             "BIO03_EXP07_D8": os.path.join(DATA_DIR, "BIO03_EXP07_D8_clean_data.xlsx"),
             "BIO03_EXP08_FE": os.path.join(DATA_DIR, "BIO03_EXP08_FE_clean_data.xlsx"),
             "BIO03_EXP08_H": os.path.join(DATA_DIR, "BIO03_EXP08_H_clean_data.xlsx"),
-            "ML_test": os.path.join(DATA_DIR, "test_dataset.xlsx")
+            "BIO03_EXP08_GS": os.path.join(DATA_DIR, "BIO03_EXP08_GS_clean_data.xlsx"),
+            "ML_test_cla": os.path.join(DATA_DIR, "test_dataset_classification.xlsx"),
+            "ML_test_reg": os.path.join(DATA_DIR, "test_dataset_regression.xlsx")
 }
 
 DEFAULT_PARAMS = {
