@@ -19,6 +19,7 @@ import time
 import shutil
 from datetime import datetime
 import numpy as np
+import math
 
 # Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
 # note that hyperopt isn't multiprocessing so far
@@ -30,8 +31,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP08_GS"
-selected_model = "SVM" # choose from: Ridge,SVM, AdaBoost, XGBoost
-selected_optim_param = "R2" # choose from: RMSE, MSE,MAE,R2,EVS
+selected_model = "RandomForest" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraForest
+selected_optim_param = "RMSE" # choose from: RMSE, MSE,MAE,R2,EVS
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -90,16 +91,16 @@ feature_eng_param = {
 # split and cv parameters
 split_cv_param = {
     "split_type" : "classic", # comment this line for no split, stratified, classic, or custom_imbalanced
-    "test_size" : 0.3,
+    "test_size" : 0.25,
     "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
     "n_folds" : 4,
     "shuffle":True,
     "seed":seed}
 
 # Determine model type for SHAP
-if selected_model in ["XGBoost","Lightgbm","CatBoost"]:
+if selected_model in ["XGBoost","Lightgbm"]:
     model_type = "tree"
-elif selected_model in ["Logistic", "Ridge","LDA"]:
+elif selected_model in ["Logistic", "Ridge","ElasticNet","Huber"]:
     model_type = "linear"
 else:
     model_type = "kernel"  # Generic fallback
@@ -122,27 +123,7 @@ elif selected_dataset == "ML_test":
 
 # Define available models, training functions, and hyperparameter spaces
 models = {
-    "QDA": {
-        "hyperopt_space": {
-            "reg_param": hp.uniform("reg_param", 0.01, 1.0)
-        }
-    },
-    "LDA": {
-        "hyperopt_space": {
-        }
-    },
-    "GMM": {
-        "hyperopt_space": {
-            "n_components": hp.choice("n_components", [2, 3, 4, 5, 10]),  # Allow multiple components
-            "covariance_type": hp.choice("covariance_type", ["full", "tied", "diag", "spherical"]),
-            "max_iter": hp.choice("max_iter", [200, 500, 1000,2000])
-        }
-    },
-    "NB": {
-        "hyperopt_space": {
-            "var_smoothing": hp.loguniform("var_smoothing", -9, -3)
-        }
-    },
+
     "SVM": {
         "hyperopt_space": {
             "C": hp.uniform("C", 0.1, 10),
@@ -155,9 +136,17 @@ models = {
             "alpha": hp.uniform("alpha", 0.00, 10)
         }
     },
-    "Logistic": {
+    "ElasticNet": {
         "hyperopt_space": {
-            "C": hp.uniform("C", 0.01, 5)
+            "alpha": hp.loguniform("EN_alpha", math.log(1e-5), math.log(1e2)),
+            "l1_ratio": hp.uniform("EN_l1_ratio", 0.0, 1.0),
+            "selection": hp.choice("EN_selection", ["cyclic", "random"])
+        }
+    },
+    "Huber": {
+        "hyperopt_space": {
+            "epsilon": hp.uniform("Huber_epsilon", 1.1, 2.5),
+            "alpha": hp.loguniform("Huber_alpha", math.log(1e-6), math.log(1e-1))
         }
     },
     "AdaBoost": {
@@ -183,12 +172,24 @@ models = {
             "num_leaves": hp.choice("num_leaves", [15, 25, 51])
         }
     },
-    "CatBoost": {
+    "RandomForest": {
         "hyperopt_space": {
-            "iterations": hp.choice("iterations", [50, 100, 200]),
-            "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
-            "depth": hp.choice("depth", [3, 4, 5, 7,10]),
-            "l2_leaf_reg": hp.uniform("l2_leaf_reg", 1, 10)
+            "n_estimators": hp.choice("RF_n_estimators", [200, 400, 600, 800]),
+            "max_depth":    hp.choice("RF_max_depth", [None, 8, 12, 16, 24, 32]),
+            "min_samples_split": hp.choice("RF_min_samples_split", [2, 5, 10]),
+            "min_samples_leaf":  hp.choice("RF_min_samples_leaf",  [1, 2, 4]),
+            "max_features": hp.choice("RF_max_features", ["sqrt", "log2", 0.5, 0.8]),
+            "bootstrap":    hp.choice("RF_bootstrap", [True, False]),
+        }
+    },
+    "ExtraTrees": {
+        "hyperopt_space": {
+            "n_estimators": hp.choice("ET_n_estimators", [300, 600, 900]),
+            "max_depth":    hp.choice("ET_max_depth", [None, 8, 12, 16, 24, 32]),
+            "min_samples_split": hp.choice("ET_min_samples_split", [2, 5, 10]),
+            "min_samples_leaf":  hp.choice("ET_min_samples_leaf",  [1, 2, 4]),
+            "max_features": hp.choice("ET_max_features", ["sqrt", "log2", 0.5, 0.8, None]),
+            "bootstrap":    hp.choice("ET_bootstrap", [False, True]),
         }
     },
 }
@@ -288,7 +289,7 @@ y_train_val_true, y_train_val_pred = perform_cv(X_train_val, y_train_val, select
 # %% PLOT MODEL CV RESULT
 
 # Compute final performance metrics
-metrics, _ = compute_and_print_regression_metrics(y_train_val_true, y_train_val_pred,print_metrics=True)
+compute_and_print_regression_metrics(y_train_val_true, y_train_val_pred,print_metrics=True)
 
 ### DISPLAY Model Performance
 save_name = generate_save_name(selected_dataset, selected_model, best_params,task=task)
@@ -343,6 +344,9 @@ else:
                                      top_n=nb_feat_max,save_plot=save_plot,importance_type="gain")
 # %% COMPUTE FINAL TEST RESULTS
 if split_cv_param.get("split_type") is not None:
+    # Compute final performance metrics
+    metrics, _ = compute_and_print_regression_metrics(y_test_true, y_test_pred, print_metrics=True)
+
     # Display the prediction versus true label
     plot_prediction_CI(y_test_true, y_test_pred, title=f" Prediction vs True Label  on Test set Using {selected_model}",
                        save_path=f"results/prediction_CI_plot_test_set_{save_name}.png", save_plot=save_plot)

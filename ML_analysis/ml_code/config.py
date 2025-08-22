@@ -51,6 +51,22 @@ DEFAULT_PARAMS = {
         "learning_rate": 0.05,
         "tree_depth": 2
     },
+    "RandomForest": {
+        "n_estimators": 100,
+        "max_depth": None,
+        "min_samples_split": 2,
+        "min_samples_leaf": 1,
+        "bootstrap": True,
+        "n_jobs": -1,
+    },
+    "ExtraTrees": {
+        "n_estimators": 100,
+        "max_depth": None,
+        "min_samples_split": 2,
+        "min_samples_leaf": 1,
+        "bootstrap": True,
+        "n_jobs": -1,
+    },
     "SVM": {
         "C": 1.0,
         "kernel": "linear",
@@ -59,6 +75,19 @@ DEFAULT_PARAMS = {
     },
     "Ridge": {
         "alpha": 1.0
+    },
+    "ElasticNet": {
+        "alpha": 0.1,
+        "l1_ratio": 0.5,
+        "max_iter": 5000,
+        "selection": "cyclic",  # or 'random'
+        "fit_intercept": True
+    },
+    "Huber":{
+        "epsilon": 1.5,
+        "alpha": 1e-4,
+        "max_iter": 1000,
+        "fit_intercept": True,
     },
     "Logistic": {
         "C": 1.0

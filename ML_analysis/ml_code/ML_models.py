@@ -8,9 +8,9 @@ Each function represents a separate model.
 from lightgbm import LGBMRegressor, LGBMClassifier
 from xgboost import XGBClassifier, XGBRegressor
 from catboost import CatBoostClassifier, CatBoostRegressor
-from sklearn.ensemble import AdaBoostClassifier,AdaBoostRegressor
+from sklearn.ensemble import AdaBoostClassifier,AdaBoostRegressor,RandomForestRegressor, ExtraTreesRegressor
 from sklearn.tree import DecisionTreeClassifier
-from sklearn.linear_model import Ridge, LogisticRegression, LinearRegression
+from sklearn.linear_model import Ridge, LogisticRegression, LinearRegression,ElasticNet, HuberRegressor
 from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis, LinearDiscriminantAnalysis
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC, SVR
@@ -19,7 +19,6 @@ from sklearn.mixture import GaussianMixture
 from sklearn.naive_bayes import GaussianNB
 from config import DEFAULT_PARAMS  # Import hyperparameter defaults
 import inspect  # Import inspect module to check function signatures
-
 
 def get_model(model_name, task=None, model_params=None,seed = 42):
     """
@@ -56,6 +55,12 @@ def get_model(model_name, task=None, model_params=None,seed = 42):
             "regression": LGBMRegressor,
             "classification": LGBMClassifier
         },
+        "RandomForest": {
+            "regression": RandomForestRegressor,
+        },
+        "ExtraTrees": {
+            "regression": ExtraTreesRegressor,
+        },
         "SVM": {
             "regression": SVR,
             "classification": SVC
@@ -64,6 +69,12 @@ def get_model(model_name, task=None, model_params=None,seed = 42):
         "Ridge": {
             "regression": Ridge,
             "classification": Ridge
+        },
+        "ElasticNet": {
+            "regression": ElasticNet,
+        },
+        "Huber": { # robut to outliers, flexible double loss fct for outliers
+            "regression": HuberRegressor,
         },
         "Logistic": { #model only for classification, despite the name.
             "classification": LogisticRegression,
