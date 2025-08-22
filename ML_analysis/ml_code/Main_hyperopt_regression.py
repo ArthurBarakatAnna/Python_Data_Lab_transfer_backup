@@ -31,7 +31,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP08_GS"
-selected_model = "RandomForest" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraForest
+selected_model = "ExtraTrees" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
 selected_optim_param = "RMSE" # choose from: RMSE, MSE,MAE,R2,EVS
 # load the data
 filename = config.DATA_PATH[selected_dataset]

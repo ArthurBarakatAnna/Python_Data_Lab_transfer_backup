@@ -9,7 +9,7 @@ from lightgbm import LGBMRegressor, LGBMClassifier
 from xgboost import XGBClassifier, XGBRegressor
 from catboost import CatBoostClassifier, CatBoostRegressor
 from sklearn.ensemble import AdaBoostClassifier,AdaBoostRegressor,RandomForestRegressor, ExtraTreesRegressor
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.tree import DecisionTreeClassifier,DecisionTreeRegressor
 from sklearn.linear_model import Ridge, LogisticRegression, LinearRegression,ElasticNet, HuberRegressor
 from sklearn.discriminant_analysis import QuadraticDiscriminantAnalysis, LinearDiscriminantAnalysis
 from sklearn.neighbors import KNeighborsClassifier
@@ -123,7 +123,9 @@ def get_model(model_name, task=None, model_params=None,seed = 42):
     if model_name == "AdaBoost" and task == "classification":
         tree_depth = final_params.pop("tree_depth", 2)  # Remove tree_depth from params
         final_params["estimator"] = DecisionTreeClassifier(max_depth=tree_depth)  # Set base estimator
-
+    elif model_name == "AdaBoost" and task == "regression":
+        tree_depth = final_params.pop("tree_depth", 2) # Remove tree_depth from params
+        final_params["estimator"] = DecisionTreeRegressor(max_depth=tree_depth) # Set base estimator
     # Instantiate the model with its parameters
     model_class = model_constructors[model_name][task]
     if "random_state" in inspect.signature(model_class).parameters:

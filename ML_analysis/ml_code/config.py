@@ -60,7 +60,7 @@ DEFAULT_PARAMS = {
         "n_jobs": -1,
     },
     "ExtraTrees": {
-        "n_estimators": 100,
+        "n_estimators": 500,
         "max_depth": None,
         "min_samples_split": 2,
         "min_samples_leaf": 1,
