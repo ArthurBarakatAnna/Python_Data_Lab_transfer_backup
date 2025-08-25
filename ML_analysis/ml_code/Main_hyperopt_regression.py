@@ -37,13 +37,13 @@ selected_optim_param = "RMSE" # choose from: RMSE, MSE,MAE,R2,EVS
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
 # if you need to test the test dataset
-X_original = X_original[:, 1:];feature_names = feature_names[1:]
+#X_original = X_original[:, 1:];feature_names = feature_names[1:]
 print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
 seed = 3  # Reproducibility
-save_plot = True
+save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "regression" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
@@ -92,34 +92,18 @@ feature_eng_param = {
 split_cv_param = {
     "split_type" : "classic", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.25,
-    "cv_type" :"KFOLD",# cy_type can be LOO, STRAT, KFOLD
+    "cv_type" :"KFOLD",# cy_type can be LOO, KFOLD
     "n_folds" : 4,
     "shuffle":True,
     "seed":seed}
 
 # Determine model type for SHAP
-if selected_model in ["XGBoost","Lightgbm"]:
+if selected_model in ["XGBoost","Lightgbm","AdaBoost"]:
     model_type = "tree"
 elif selected_model in ["Logistic", "Ridge","ElasticNet","Huber"]:
     model_type = "linear"
 else:
     model_type = "kernel"  # Generic fallback
-
-label_name=[]
-if selected_dataset == "BIO02":
-    label_name = ["Immature", "Mature"]
-elif selected_dataset == "BIO02_EXP06":
-    label_name = ["Immature", "Mature"]
-elif selected_dataset == "BIO03" or selected_dataset == "BIO03_EXP07_D8" or selected_dataset == "BIO03_EXP07_D3" or selected_dataset == "BIO03_EXP07_D8_D3":
-    label_name = ["Arrested", "Developped"]
-elif selected_dataset == "EXP06_07" :
-    label_name = ["Immature", "Mature"]
-elif selected_dataset == "BIO03_EXP08_FE":
-    label_name = ["Early Blasto", "Fully Exp Blasto"]
-elif selected_dataset == "BIO03_EXP08_H":
-    label_name = ["Not hatched", "Hatched"]
-elif selected_dataset == "ML_test":
-    label_name = ["Class0", "Class1"]
 
 # Define available models, training functions, and hyperparameter spaces
 models = {
@@ -225,40 +209,39 @@ if preprocessing_param["OPLS"]["do_OPLS"] is True:
 # %% check feature-label relationship and how distinguishable classes are
 corr,sorted_idx = compute_correlation(X_original,y_original,correlation_type="spearman",feature_names=feature_names)
 _,y_train_val,_,preprocessing_param= preprocess_data(X_train_val,y_train_val,X_test = X_test, preprocessing_param=preprocessing_param,task=task)
-#print(np.std(x_original_pre, axis=0),np.std(X_original, axis=0),np.std(y_original),np.std(y_original_pre))
-#computed_biserial_correlation(x_original_pre,y_original_pre,feature_names)
 
 # create a name for these plots
 save_name = generate_save_name(selected_dataset,task=task)
 if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_OPLS"]:
-    plot_OPLS(preprocessing_param,y_train_val,label_name=label_name,task=task, save_path="results/OPLS_dimension_reduction.png",save_plot=False)
+    plot_OPLS(preprocessing_param,y_train_val,task=task, save_path="results/OPLS_dimension_reduction.png",save_plot=False)
 
 # if we want to see the effect of the data transformation
 if preprocessing_param["check_transform"] is True:
     x_trans, y_trans, _, _ = preprocess_data(X_original, y_original,preprocessing_param=preprocessing_param,task=task)
-    plot_PCA(x_trans, y_trans, label_name=label_name,task=task,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
-    plot_UMAP(x_trans, y_trans, label_name=label_name,task=task, seed=seed,save_path=f"results/UMAP_full_data_{save_name}.png",save_plot=save_plot)
-    plot_TSNE(x_trans, y_trans, label_name=label_name,task=task, seed=seed, save_path=f"results/t-sne_full_data_{save_name}.png", save_plot=save_plot)
+    plot_PCA(x_trans, y_trans,task=task,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+    plot_UMAP(x_trans, y_trans,task=task, seed=seed,save_path=f"results/UMAP_full_data_{save_name}.png",save_plot=save_plot)
+    plot_TSNE(x_trans, y_trans,task=task, seed=seed, save_path=f"results/t-sne_full_data_{save_name}.png", save_plot=save_plot)
     # then plot the train only figures
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
     x_trans_train_val, y_trans_train_val, X_trans_test, _ = preprocess_data(X_train_val, y_train_val,preprocessing_param=preprocessing_param, X_test=X_test,task=task)
     X_con = np.concatenate((x_trans_train_val, X_trans_test))
     Y_con = np.concatenate((y_trans_train_val,y_test_true))
-       # check the difference between train PCA and then test modified to PC. This plot illustrate how the test set actually right in the middle of the prediction, and thus fails to work
-    #plot_PCA(x_trans_train_val, y_trans_train_val, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
-    #plot_PCA(X_con, Y_con, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
+    # check the difference between train PCA and then test modified to PC. This plot illustrate how the test set actually right in the middle of the prediction, and thus fails to work
+    #plot_PCA(x_trans_train_val, y_trans_train_val,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
+    #plot_PCA(X_con, Y_con,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
 else:
-    plot_PCA(X_original, y_original, label_name=label_name,task=task,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
-    plot_UMAP(X_original, y_original, label_name=label_name,task=task, seed=seed, save_path=f"results/UMAP_data_{save_name}.png",save_plot=save_plot)
-    plot_TSNE(X_original, y_original, label_name=label_name,task=task, seed=seed, save_path=f"results/t-sne_data_{save_name}.png",save_plot=save_plot)    #KEEP ONLY N FEATURES, order them first
+    plot_PCA(X_original, y_original, task=task,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+    plot_UMAP(X_original, y_original, task=task, seed=seed, save_path=f"results/UMAP_data_{save_name}.png",save_plot=save_plot)
+    plot_TSNE(X_original, y_original, task=task, seed=seed, save_path=f"results/t-sne_data_{save_name}.png",save_plot=save_plot)    #KEEP ONLY N FEATURES, order them first
+
+# Sort features, then keep only the first nb_feat_max
 X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
-# then keep only the first nb_feat_max
 X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
 
 # now that you have less feature, check the autocorrelation matrix
 plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
 
-# %%
+# %% POST transformation data split
 # Now that we have the full original dataset with potential data augmentation, we have to redo the CV design
 if split_cv_param.get("split_type") is not None:
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
@@ -282,8 +265,6 @@ best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,split
 best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 # version corrigé best_params = space_eval(models[selected_model]["hyperopt_space"], best_params)
 print("Best Hyperparameters:", best_params)
-# this line is to remove/add if you remove threshold from hyperparam selection
-#best_params["threshold"] = 0.3
 # %% MODEL TRAINING WITH CV
 y_train_val_true, y_train_val_pred = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param,task=task)
 
@@ -292,11 +273,6 @@ y_train_val_true, y_train_val_pred = perform_cv(X_train_val, y_train_val, select
 
 # Compute final performance metrics
 compute_and_print_regression_metrics(y_train_val_true, y_train_val_pred,print_metrics=True)
-
-### DISPLAY Model Performance
-save_name = generate_save_name(selected_dataset, selected_model, best_params,task=task)
-
-
 
 
 if preprocessing_param["PCA"]["do_PCA"] == True:
@@ -376,7 +352,7 @@ if save_plot:
     snapshot_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ML_script_snapshot"))
     os.makedirs(snapshot_dir, exist_ok=True)
     timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
-    snapshot_name = f"{selected_dataset}_{selected_model}_{selected_optim_param}_{timestamp}.py"
+    snapshot_name = f"{task}_{selected_dataset}_{selected_model}_{selected_optim_param}_{timestamp}.py"
     snapshot_path = os.path.join(snapshot_dir, snapshot_name)
     shutil.copy(__file__, snapshot_path)
     print(f"Script saved to: {snapshot_path}")

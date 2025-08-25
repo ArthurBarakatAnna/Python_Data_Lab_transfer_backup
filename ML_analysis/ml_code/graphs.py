@@ -492,7 +492,7 @@ def plot_permutation_results(score_rand, true_score, task,title="Permutation_tes
     plt.show(block=False)
 
 
-def plot_PCA(X, y, label_name, task="classification",
+def plot_PCA(X, y, label_name=None, task="classification",
              save_path="results/PCA_first_two_PC_full_data.png", save_plot=False):
     """
     Plot PCA, projecting to 2D or 3D. which is a projecting in a space to maximise variance
@@ -558,7 +558,7 @@ def plot_PCA(X, y, label_name, task="classification",
 
 
 
-def plot_UMAP(X, y, label_name, task="classification", seed=42,
+def plot_UMAP(X, y, label_name=None, task="classification", seed=42,
               save_path="results/UMAP.png", save_plot=False):
     """
     Plot UMAP, projecting to 2D or 3D. which is a combination of KNN locally and graph node systems.
