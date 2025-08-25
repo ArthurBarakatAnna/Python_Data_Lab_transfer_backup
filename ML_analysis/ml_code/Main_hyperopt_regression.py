@@ -231,7 +231,7 @@ _,y_train_val,_,preprocessing_param= preprocess_data(X_train_val,y_train_val,X_t
 # create a name for these plots
 save_name = generate_save_name(selected_dataset,task=task)
 if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_OPLS"]:
-    plot_OPLS(preprocessing_param,y_train_val,label_name=label_name ,title="OPLS-DA score plot", save_path="results/OPLS_dimension_reduction.png",save_plot=False)
+    plot_OPLS(preprocessing_param,y_train_val,label_name=label_name,task=task, save_path="results/OPLS_dimension_reduction.png",save_plot=False)
 
 # if we want to see the effect of the data transformation
 if preprocessing_param["check_transform"] is True:

@@ -1,27 +1,18 @@
 from copy import deepcopy
 
-from dask.core import preorder_traversal
 from sklearn.metrics import roc_curve,roc_auc_score
 import seaborn as sns
 import pandas as pd
 from ML_tools import *
 import numpy as np
-import os
 import shap
 import matplotlib.pyplot as plt
 import umap.umap_ as umap
 import lightgbm as lgb
-from sklearn.manifold import TSNE
 import copy
-import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.colors import TwoSlopeNorm
 from sklearn.manifold import TSNE
-import os
-import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.colors import TwoSlopeNorm
 from sklearn.decomposition import PCA
+from matplotlib.colors import TwoSlopeNorm
 import os
 
 plt.rcParams.update({
@@ -31,7 +22,7 @@ plt.rcParams.update({
     'xtick.labelsize': 18,#18,     # Font size for x tick labels
     'ytick.labelsize': 18,#18,     # Font size for y tick labels
     'legend.fontsize': 16,     # Font size for legend
-    'axes.titlesize': 14       # Font size for plot titles
+    'axes.titlesize': 18       # Font size for plot titles
 })
 
 
@@ -78,10 +69,7 @@ def plot_train_test_distribution(X_train_pca, y_train, X_test_pca, y_test, y_pre
 
 
 
-import numpy as np
-import seaborn as sns
-import matplotlib.pyplot as plt
-import os
+
 
 def plot_confusion_matrix(conf_matrix, labels=["Class 0", "Class 1"], title="Confusion Matrix",
                           save_path="results/confusion_matrix.png", save_plot=False, normalize=True):
@@ -583,11 +571,7 @@ def plot_UMAP(X, y, label_name, task="classification", seed=42,
         save_path (str): Path to save the plot and it's name
         save_plot (bool): Whether to save the plot.
     """
-    import numpy as np
-    import matplotlib.pyplot as plt
-    from matplotlib.colors import TwoSlopeNorm
-    import umap.umap_ as umap
-    import os
+
 
     reducer = umap.UMAP(random_state=seed, n_neighbors=15, min_dist=0.1, metric='correlation')
     X_umap = reducer.fit_transform(X)
@@ -750,52 +734,74 @@ def plot_feature_autocorr_matrix(X, feature_names=None, title="Autocorrelation M
         plt.savefig(save_path, dpi=900, bbox_inches="tight")
     plt.show(block=False)
 
-def plot_OPLS(preprocessing_param, y, label_name,
-              title="OPLS score plot",
+
+def plot_OPLS(preprocessing_param, y, label_name=None, task="classification",
+              title="OPLS Score Plot",
               save_path="results/OPLS_dimension_reduction.png",
               save_plot=False):
     """
-    Plot the predictive (t) vs orthogonal (t0) components from OPLS.
+    Plot the OPLS scores in 2D space for classification or regression.
 
     Parameters:
-    - preprocessing_param: dict with 'OPLS' key containing 't' and 't0'
-    - y: array-like labels (e.g., integers 0, 1)
-    - label_name: list of class names, e.g., ["Immature", "Mature"]
-    - title: plot title
-    - save_path: where to save if save_plot=True
-    - save_plot: whether to save the figure
+    - preprocessing_param (dict): Must contain "OPLS" key with "t" and "t0" for scores.
+    - y (array-like): Labels or continuous targets.
+    - label_name (list, optional): Names of classes for classification.
+    - task (str): Either "classification" or "regression".
+    - title (str): Title of the plot.
+    - save_path (str): Path where to save the plot.
+    - save_plot (bool): Whether to save the plot or just display it.
     """
     t = preprocessing_param["OPLS"]["t"]
     t0 = preprocessing_param["OPLS"]["t0"]
 
-    if not hasattr(y, '__len__') or len(np.unique(y)) < 2:
-        print("Skipping OPLS plot: insufficient class diversity.")
-        return
+    if task == "classification":
+        if not hasattr(y, '__len__') or len(np.unique(y)) < 2:
+            print("Skipping OPLS plot: insufficient class diversity.")
+            return
 
-    plt.figure(figsize=(6, 5))
-    for class_val in np.unique(y):
-        idx = y == class_val
-        label = label_name[class_val] if class_val < len(label_name) else str(class_val)
-        plt.scatter(t[idx], t0[idx], label=label, alpha=0.7)
+        plt.figure(figsize=(6, 5))
+        for class_val in np.unique(y):
+            idx = y == class_val
+            label = label_name[class_val] if label_name and class_val < len(label_name) else str(class_val)
+            plt.scatter(t[idx], t0[idx], label=label, alpha=0.7, edgecolors="black")
 
+        plt.legend()
+
+    elif task == "regression":
+        y_vals = np.asarray(y).ravel()
+        plt.figure(figsize=(6, 5))
+        if np.ptp(y_vals) > 0:
+            norm = TwoSlopeNorm(vmin=y_vals.min(), vcenter=np.median(y_vals), vmax=y_vals.max())
+        else:
+            norm = None
+
+        sc = plt.scatter(t, t0, c=y_vals, cmap="bwr", norm=norm,
+                         s=80, alpha=1.0, edgecolors="black", linewidths=0.5)
+        cbar = plt.colorbar(sc)
+        cbar.set_label("Target value", rotation=90)
+
+    else:
+        raise ValueError("Invalid task. Must be 'classification' or 'regression'.")
+
+    # Common plot formatting
     plt.axhline(0, linestyle='--', color='gray')
     plt.axvline(0, linestyle='--', color='gray')
     plt.xlabel("Predictive Component (t)")
     plt.ylabel("Orthogonal Component (t₀)")
     plt.title(title)
-    plt.legend()
     plt.tight_layout()
 
-    # change the name to add a specific directory
-    base_dir = "../results"  # Base directory
-    sub_dir = "Dimension_reduction_plots"  # New subdirectory
-    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
-    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
-    file_name = os.path.basename(save_path)  # Extract filename
-    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
+    # Handle save path and directory
+    base_dir = "../results"
+    sub_dir = "Dimension_reduction_plots"
+    plot_save_dir = os.path.join(base_dir, sub_dir)
+    os.makedirs(plot_save_dir, exist_ok=True)
+    file_name = os.path.basename(save_path)
+    full_save_path = os.path.join(plot_save_dir, file_name)
 
     if save_plot:
-        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+        plt.savefig(full_save_path, dpi=600, bbox_inches="tight")
+
     plt.show(block=False)
 
 def plot_lightgbm_feature_importance(model, feature_names,title="LightGBM Feature Importance",save_path="results/pseudo_shap_feat_importance.png",
