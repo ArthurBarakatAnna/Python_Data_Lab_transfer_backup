@@ -13,6 +13,16 @@ import umap.umap_ as umap
 import lightgbm as lgb
 from sklearn.manifold import TSNE
 import copy
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.colors import TwoSlopeNorm
+from sklearn.manifold import TSNE
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.colors import TwoSlopeNorm
+from sklearn.decomposition import PCA
+import os
 
 plt.rcParams.update({
     'font.family': 'Calibri',
@@ -494,7 +504,8 @@ def plot_permutation_results(score_rand, true_score, task,title="Permutation_tes
     plt.show(block=False)
 
 
-def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC_full_data.png", save_plot = False):
+def plot_PCA(X, y, label_name, task="classification",
+             save_path="results/PCA_first_two_PC_full_data.png", save_plot=False):
     """
     Plot PCA, projecting to 2D or 3D. which is a projecting in a space to maximise variance
 
@@ -502,38 +513,65 @@ def plot_PCA(X,y,label_name,save_path="results/PCA_first_two_PC_full_data.png", 
         X (ndarray): dataset of features
         y (ndarray): dataset of labels
         label_name (ndarray of str): Name of labels
+        task (str): Type of task, either "classification" or "regression"
         save_path (str): Path to save the plot and it's name
         save_plot (bool): Whether to save the plot.
+
     """
-    # Apply PCA
-    n_components = X.shape[1] if X.shape[1] < X.shape[0] else X.shape[0]
+
+    # PCA
+    n_components = min(X.shape[1], X.shape[0])
     pca = PCA(n_components=n_components)
     X_PCA = pca.fit_transform(X)
 
-    # Plot the UMAP results
     plt.figure(figsize=(8, 6))
-    for class_val in [0,1]:
-        scatter = plt.scatter(X_PCA[y==class_val, 0], X_PCA[y==class_val, 1],label = label_name[class_val], s=30, alpha=0.8)
-    plt.title('PCA Data Projection')
-    plt.xlabel('PC 1')
-    plt.ylabel('PC 2')
-    plt.tight_layout()
-    plt.legend(loc="upper right") # but has to be defined in scatter, otherwise doesn't work
+
+    if task == "regression":
+        # Normalisation divergente centrée sur la médiane de y (centre blanc)
+        y_vals = np.asarray(y).ravel()
+        if np.ptp(y_vals) > 0:
+            norm = TwoSlopeNorm(vmin=y_vals.min(), vcenter=np.median(y_vals), vmax=y_vals.max())
+        else:
+            norm = None  # y constant, fallback (couleur uniforme)
+        sc = plt.scatter(X_PCA[:, 0], X_PCA[:, 1],
+                         c=y_vals, cmap="bwr", norm=norm,
+                         s=80, alpha=1.0, edgecolors="black", linewidths=0.5)
+        cbar = plt.colorbar(sc)
+        cbar.set_label("Target value", rotation=90)
+        plt.title("PCA Data Projection (colored by target)")
+        plt.legend([], [], frameon=False)  # pas de légende en régression
+    else:
+        # Classification: inchangé, couleurs discrètes par classe
+        classes = np.unique(y)
+        for class_val in classes:
+            idx = (y == class_val)
+            label = (label_name[class_val] if label_name is not None
+                     and class_val < len(label_name) else str(class_val))
+            plt.scatter(X_PCA[idx, 0], X_PCA[idx, 1],
+                        label=label, s=30, alpha=0.8, edgecolors="black", linewidths=0.3)
+        plt.title("PCA Data Projection")
+        plt.legend(loc="upper right")
+
+    plt.xlabel("PC 1")
+    plt.ylabel("PC 2")
     plt.grid(True, linestyle='dotted', alpha=0.6)
+    plt.tight_layout()
 
-    # change the name to add a specific directory
-    base_dir = "../results"  # Base directory
-    sub_dir = "Dimension_reduction_plots"  # New subdirectory
-    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
-    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
-    file_name = os.path.basename(save_path)  # Extract filename
-    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
-
+    # Save
+    base_dir = "../results"
+    sub_dir = "Dimension_reduction_plots"
+    plot_save_dir = os.path.join(base_dir, sub_dir)
+    os.makedirs(plot_save_dir, exist_ok=True)
+    file_name = os.path.basename(save_path)
+    save_path = os.path.join(plot_save_dir, file_name)
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
-def plot_UMAP(X, y,label_name,seed=42,save_path="results/UMAP.png", save_plot = False):
+
+
+def plot_UMAP(X, y, label_name, task="classification", seed=42,
+              save_path="results/UMAP.png", save_plot=False):
     """
     Plot UMAP, projecting to 2D or 3D. which is a combination of KNN locally and graph node systems.
 
@@ -541,41 +579,65 @@ def plot_UMAP(X, y,label_name,seed=42,save_path="results/UMAP.png", save_plot = 
         X (ndarray): dataset of features
         y (ndarray): dataset of labels
         label_name (ndarray of str): Name of labels
+        task (str): Type of task, either "classification" or "regression"
         save_path (str): Path to save the plot and it's name
         save_plot (bool): Whether to save the plot.
     """
+    import numpy as np
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import TwoSlopeNorm
+    import umap.umap_ as umap
+    import os
 
-    # Apply UMAP
     reducer = umap.UMAP(random_state=seed, n_neighbors=15, min_dist=0.1, metric='correlation')
     X_umap = reducer.fit_transform(X)
 
-    # Plot the UMAP results
     plt.figure(figsize=(8, 6))
-    for class_val in [0, 1]:
-        scatter = plt.scatter(X_umap[y == class_val, 0], X_umap[y == class_val, 1], label=label_name[class_val],
-                                cmap='Spectral', s=30, alpha=0.8)
-    plt.title('UMAP Data Projection')
-    plt.xlabel('UMAP Dim 1')
-    plt.ylabel('UMAP Dim 2')
+
+    if task == "regression":
+        y_vals = np.asarray(y).ravel()
+        if np.ptp(y_vals) > 0:
+            norm = TwoSlopeNorm(vmin=y_vals.min(), vcenter=np.median(y_vals), vmax=y_vals.max())
+        else:
+            norm = None
+        sc = plt.scatter(X_umap[:, 0], X_umap[:, 1],
+                         c=y_vals, cmap="bwr", norm=norm,
+                         s=80, alpha=1.0, edgecolors="black", linewidths=0.5)
+        cbar = plt.colorbar(sc)
+        cbar.set_label("Target value", rotation=90)
+        plt.title("UMAP Data Projection (colored by target)")
+        plt.legend([], [], frameon=False)
+    else:
+        classes = np.unique(y)
+        for class_val in classes:
+            idx = (y == class_val)
+            label = (label_name[class_val] if label_name is not None
+                     and class_val < len(label_name) else str(class_val))
+            plt.scatter(X_umap[idx, 0], X_umap[idx, 1],
+                        label=label, s=30, alpha=0.8, edgecolors="black", linewidths=0.3)
+        plt.title("UMAP Data Projection")
+        plt.legend(loc="upper right")
+
+    plt.xlabel("UMAP Dim 1")
+    plt.ylabel("UMAP Dim 2")
+    plt.grid(True, linestyle='dotted', alpha=0.6)
     plt.tight_layout()
 
-    plt.legend(loc="upper right")  # but has to be defined in scatter, otherwise doesn't work
-    plt.grid(True, linestyle='dotted', alpha=0.6)
-
-    # change the name to add a specific directory
-    base_dir = "../results"  # Base directory
-    sub_dir = "Dimension_reduction_plots"  # New subdirectory
-    plot_save_dir = os.path.join(base_dir, sub_dir)  # Full path to save folder
-    os.makedirs(plot_save_dir, exist_ok=True)  # Ensure directory exists before saving
-    file_name = os.path.basename(save_path)  # Extract filename
-    save_path = os.path.join(plot_save_dir, file_name)  # Rebuild full save path
-
+    base_dir = "../results"
+    sub_dir = "Dimension_reduction_plots"
+    plot_save_dir = os.path.join(base_dir, sub_dir)
+    os.makedirs(plot_save_dir, exist_ok=True)
+    file_name = os.path.basename(save_path)
+    save_path = os.path.join(plot_save_dir, file_name)
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
     plt.show(block=False)
 
 
-def plot_TSNE(X,y,label_name=None,seed=42,save_path=f"results/t-sne_.png", save_plot=False):
+
+
+def plot_TSNE(X, y, label_name=None, task="classification", seed=42,
+              save_path="results/t-sne_.png", save_plot=False):
     """
     Plot t-SNE, projecting to 2D or 3D. which is coordinates computes to preserve sample neighborhood relationships.
 
@@ -583,32 +645,51 @@ def plot_TSNE(X,y,label_name=None,seed=42,save_path=f"results/t-sne_.png", save_
         X_original (ndarray): dataset of features
         y (ndarray): dataset of labels
         label_name (ndarray of str): Name of labels
+        task (str): Type of task, either "classification" or "regression"
+        seed (int): Random seed
         save_path (str): Path to save the plot and it's name
         save_plot (bool): Whether to save the plot.
     """
-    # clusters might correspond to biological subgroups.
+
     tsne = TSNE(n_components=2, perplexity=30, random_state=seed)
-    X_tsne  = tsne.fit_transform(X)
+    X_tsne = tsne.fit_transform(X)
 
-    # Plot the t-SNE results
     plt.figure(figsize=(8, 6))
-    for class_val in [0, 1]:
-        plt.scatter(X_tsne[y == class_val, 0], X_tsne[y == class_val, 1],
-                    label=label_name[class_val], cmap='Spectral', s=30, alpha=0.8)
 
-    plt.title('t-SNE Data Projection')
-    plt.xlabel('t-SNE Dim 1')
-    plt.ylabel('t-SNE Dim 2')
-    plt.legend()
+    if task == "regression":
+        y_vals = np.asarray(y).ravel()
+        if np.ptp(y_vals) > 0:
+            norm = TwoSlopeNorm(vmin=y_vals.min(), vcenter=np.median(y_vals), vmax=y_vals.max())
+        else:
+            norm = None
+        sc = plt.scatter(X_tsne[:, 0], X_tsne[:, 1],
+                         c=y_vals, cmap="bwr", norm=norm,
+                         s=80, alpha=1.0, edgecolors="black", linewidths=0.5)
+        cbar = plt.colorbar(sc)
+        cbar.set_label("Target value", rotation=90)
+        plt.title("t-SNE Data Projection (colored by target)")
+        plt.legend([], [], frameon=False)
+    else:
+        classes = np.unique(y)
+        for class_val in classes:
+            idx = (y == class_val)
+            label = (label_name[class_val] if label_name is not None
+                                              and class_val < len(label_name) else str(class_val))
+            plt.scatter(X_tsne[idx, 0], X_tsne[idx, 1],
+                        label=label, s=30, alpha=0.8, edgecolors="black", linewidths=0.3)
+        plt.title("t-SNE Data Projection")
+        plt.legend(loc="upper right")
+
+    plt.xlabel("t-SNE Dim 1")
+    plt.ylabel("t-SNE Dim 2")
+    plt.grid(True, linestyle='dotted', alpha=0.6)
     plt.tight_layout()
 
-    # Save if needed
     if save_plot:
         base_dir = "../results"
         sub_dir = "Dimension_reduction_plots"
         plot_save_dir = os.path.join(base_dir, sub_dir)
         os.makedirs(plot_save_dir, exist_ok=True)
-
         file_name = os.path.basename(save_path)
         full_save_path = os.path.join(plot_save_dir, file_name)
         plt.savefig(full_save_path, dpi=600, bbox_inches="tight")

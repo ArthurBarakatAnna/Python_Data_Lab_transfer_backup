@@ -31,7 +31,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP08_GS"
-selected_model = "ExtraTrees" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
+selected_model = "SVM" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
 selected_optim_param = "RMSE" # choose from: RMSE, MSE,MAE,R2,EVS
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -42,26 +42,26 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 0  # Reproducibility
+seed = 3  # Reproducibility
 save_plot = True
 max_evals = 100 # number of evaluation round in hyperopt
 task = "regression" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_PC = 10
+nb_PC = 15
 nb_feat_max = 15
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
-    "PCA" : {"do_PCA": False,
+    "PCA" : {"do_PCA": True,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 3,
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 2,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -174,11 +174,11 @@ models = {
     },
     "RandomForest": {
         "hyperopt_space": {
-            "n_estimators": hp.choice("RF_n_estimators", [200, 400, 600, 800]),
-            "max_depth":    hp.choice("RF_max_depth", [None, 8, 12, 16, 24, 32]),
-            "min_samples_split": hp.choice("RF_min_samples_split", [2, 5, 10]),
+            "n_estimators": hp.choice("RF_n_estimators", [200, 400, 500, 750]),
+            "max_depth":    hp.choice("RF_max_depth", [None, 3, 5, 10, 20, 30]),
+            "min_samples_split": hp.choice("RF_min_samples_split", [3, 4, 5]),
             "min_samples_leaf":  hp.choice("RF_min_samples_leaf",  [1, 2, 4]),
-            "max_features": hp.choice("RF_max_features", ["sqrt", "log2", 0.5, 0.8]),
+            "max_features": hp.choice("RF_max_features", ["sqrt", "log2","int"]),
             "bootstrap":    hp.choice("RF_bootstrap", [True, False]),
         }
     },
@@ -236,7 +236,9 @@ if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_
 # if we want to see the effect of the data transformation
 if preprocessing_param["check_transform"] is True:
     x_trans, y_trans, _, _ = preprocess_data(X_original, y_original,preprocessing_param=preprocessing_param,task=task)
-    #plot_PCA(x_trans, y_trans, label_name=label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+    plot_PCA(x_trans, y_trans, label_name=label_name,task=task,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+    plot_UMAP(x_trans, y_trans, label_name=label_name,task=task, seed=seed,save_path=f"results/UMAP_full_data_{save_name}.png",save_plot=save_plot)
+    plot_TSNE(x_trans, y_trans, label_name=label_name,task=task, seed=seed, save_path=f"results/t-sne_full_data_{save_name}.png", save_plot=save_plot)
     # then plot the train only figures
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
     x_trans_train_val, y_trans_train_val, X_trans_test, _ = preprocess_data(X_train_val, y_train_val,preprocessing_param=preprocessing_param, X_test=X_test,task=task)
@@ -246,9 +248,9 @@ if preprocessing_param["check_transform"] is True:
     #plot_PCA(x_trans_train_val, y_trans_train_val, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
     #plot_PCA(X_con, Y_con, label_name=label_name,save_path=f"results/PCA_first_two_PC_trans_train_val_data_{save_name}.png", save_plot=False)
 else:
-    print("yes")
-    #plot_PCA(X_original,y_original,label_name=label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
-    #KEEP ONLY N FEATURES, order them first
+    plot_PCA(X_original, y_original, label_name=label_name,task=task,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
+    plot_UMAP(X_original, y_original, label_name=label_name,task=task, seed=seed, save_path=f"results/UMAP_data_{save_name}.png",save_plot=save_plot)
+    plot_TSNE(X_original, y_original, label_name=label_name,task=task, seed=seed, save_path=f"results/t-sne_data_{save_name}.png",save_plot=save_plot)    #KEEP ONLY N FEATURES, order them first
 X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
 # then keep only the first nb_feat_max
 X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
