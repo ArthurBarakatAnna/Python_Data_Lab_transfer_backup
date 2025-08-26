@@ -31,8 +31,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP08_GS"
-selected_model = "SVM" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
-selected_optim_param = "RMSE" # choose from: RMSE, MSE,MAE,R2,EVS
+selected_model = "ExtraTrees" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
+selected_optim_param = "R2" # choose from: RMSE, MSE,MAE,R2,EVS
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -40,6 +40,9 @@ X_original, y_original , feature_names = data_loader.load_data_from_excel(filena
 #X_original = X_original[:, 1:];feature_names = feature_names[1:]
 print(f"Starting fold processing at {time.time()}")
 
+# compute label range
+label_range = (y_original.min(), y_original.max(), np.ptp(y_original))  # (min, max, range)
+print(label_range)
 # %% SETUP PARAMETERS
 # Set parameters
 seed = 3  # Reproducibility
@@ -54,7 +57,7 @@ nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
-    "PCA" : {"do_PCA": True,
+    "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
@@ -63,7 +66,7 @@ preprocessing_param = {
         "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
         "n_components": 2,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
-    "check_transform": True,
+    "check_transform": False,
     "SEED" : seed
 }
 
@@ -90,7 +93,7 @@ feature_eng_param = {
 
 # split and cv parameters
 split_cv_param = {
-    "split_type" : "classic", # comment this line for no split, stratified, classic, or custom_imbalanced
+    "split_type" : None, # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.25,
     "cv_type" :"KFOLD",# cy_type can be LOO, KFOLD
     "n_folds" : 4,
@@ -201,14 +204,15 @@ if feature_eng_param.get("do_feat_ENG") is not False:
         feature_names = feature_names+eng_feature_names
     else:
         raise ValueError(f"Unsupported feature engineeering process, not existing yet")
-if preprocessing_param["OPLS"]["do_OPLS"] is True:
+if preprocessing_param["OPLS"]["do_OPLS"] is True and split_cv_param.get("split_type") is not None:
     # redo the split, as this is a supervised method like a bit GP.
     X_train_val, X_test, y_train_val, y_test_true = get_train_test_splits(X_original, y_original, split_cv_param)
     _, _, _, preprocessing_param = preprocess_data(X_train_val, y_train_val, X_test=X_test, preprocessing_param=preprocessing_param,task=task)
+elif preprocessing_param["OPLS"]["do_OPLS"] is True:
+    _, _, _, preprocessing_param = preprocess_data(X_original, y_original,preprocessing_param=preprocessing_param, task=task)
 
 # %% check feature-label relationship and how distinguishable classes are
 corr,sorted_idx = compute_correlation(X_original,y_original,correlation_type="spearman",feature_names=feature_names)
-_,y_train_val,_,preprocessing_param= preprocess_data(X_train_val,y_train_val,X_test = X_test, preprocessing_param=preprocessing_param,task=task)
 
 # create a name for these plots
 save_name = generate_save_name(selected_dataset,task=task)
@@ -217,6 +221,7 @@ if preprocessing_param["OPLS"]["do_OPLS"] and preprocessing_param["OPLS"]["plot_
 
 # if we want to see the effect of the data transformation
 if preprocessing_param["check_transform"] is True:
+    # we apply this transformation on the whole data for visualisation only
     x_trans, y_trans, _, _ = preprocess_data(X_original, y_original,preprocessing_param=preprocessing_param,task=task)
     plot_PCA(x_trans, y_trans,task=task,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
     plot_UMAP(x_trans, y_trans,task=task, seed=seed,save_path=f"results/UMAP_full_data_{save_name}.png",save_plot=save_plot)
@@ -337,11 +342,11 @@ if split_cv_param.get("split_type") is not None:
                             save_path=f"results/error_distribution_plot_test_set_{save_name}.png", save_plot=save_plot)
 
 # Run permutation test and get random score distribution
-score_rand,limit5,limit95 = significance_permutation_test(model, X_test_prepro, y_test_true, true_score=metrics[selected_optim_param],
+    score_rand,limit5,limit95 = significance_permutation_test(model, X_test_prepro, y_test_true, true_score=metrics[selected_optim_param],
                                            seed=seed, nb_of_permutation=5000, selected_metric=selected_optim_param, task=task)
 
 # Plot the permutation null distribution
-plot_permutation_distribution(score_rand,limit5,limit95, true_score=metrics[selected_optim_param],
+    plot_permutation_distribution(score_rand,limit5,limit95, true_score=metrics[selected_optim_param],
                               selected_metric=selected_optim_param, title="Permutation Test",
                               save_path=f"results/permutation_test_distribution_{save_name}.png",
                               save_plot=save_plot)

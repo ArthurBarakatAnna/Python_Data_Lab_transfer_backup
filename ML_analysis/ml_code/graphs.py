@@ -885,10 +885,13 @@ def plot_prediction_CI(y_true, y_pred, title="Prediction vs True (with CI)", sav
     save_plot (bool): Whether to save the plot.
     """
     sns.set(style="white", font="Calibri", font_scale=1.4)
-    g = sns.jointplot(x=y_true, y=y_pred, kind="reg", height=6, line_kws={"color": "#B3348B"}, scatter_kws={"color": "#6AA0E1","edgecolor": "black","linewidth": 0.5,"alpha": 1.0},
+    g = sns.jointplot(x=y_true, y=y_pred, kind="reg", height=6, line_kws={"color": "#B3348B"}, scatter_kws={"color": "#6AA0E1","edgecolor": "black","linewidth": 1,"alpha": 1.0, "s":80 },
                       marginal_kws={"color": "#6AA0E1","alpha": 1.0, "fill": True})
     g.set_axis_labels("True Values", "Predicted Values")
     plt.suptitle(title, fontsize=16)
+
+    #plt.xlim(np.min([np.min(y_true),np.min(y_pred)]), np.max([np.max(y_true),np.max(y_pred)]))  # Lock x-axis to label range
+    #plt.ylim(np.min([np.min(y_true),np.min(y_pred)]), np.max([np.max(y_true),np.max(y_pred)]))
     plt.tight_layout()
     plt.subplots_adjust(top=0.95)
 

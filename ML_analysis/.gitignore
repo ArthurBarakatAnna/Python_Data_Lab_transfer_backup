@@ -4,6 +4,9 @@
 # Ignore a specific folder (if images are inside a folder)
 results/
 
+# Ignore a specific folder (if images are inside a folder)
+data/
+
 # Ignore PyCharm settings
 .idea/
 
