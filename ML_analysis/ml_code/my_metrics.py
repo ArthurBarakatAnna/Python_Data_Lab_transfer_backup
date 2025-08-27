@@ -89,15 +89,15 @@ def compute_single_regression_metric(y_true, y_pred, selected_optim_param):
         float: the score requested for optimization.
                Note: RMSE/MSE/MAE (smaller is better), R2/EVS (larger is better).
     """
-    R,_ = pearsonr(y_true, y_pred)
+    r,_ = pearsonr(y_true, y_pred)
     # Dict-based selection (propre et extensible)
     metrics_dict = {
-        "RMSE": np.sqrt(mean_squared_error(y_true, y_pred)),
-        "MSE": mean_squared_error(y_true, y_pred),
-        "MAE":  mean_absolute_error(y_true, y_pred),
-        "R": R,
-        "R2":   r2_score(y_true, y_pred),
-        "EVS":  explained_variance_score(y_true, y_pred),
+        "MSE": mean_squared_error(y_true, y_pred), # Mean squared error, basic regression metric
+        "RMSE": np.sqrt(mean_squared_error(y_true, y_pred)), # Root mean squared error, easier to intrepret
+        "MAE":  mean_absolute_error(y_true, y_pred), # Mean absolute error, less sensitive to outliers
+        "r": r,#Pearson correlation — how strongly y_true and y_pred move together in a straight line; ignores shift and scale.
+        "R2":   r2_score(y_true, y_pred),# R2: Coefficient of determination — how much of y’s variance the model explains; penalizes bias; can be negative.
+        "EVS":  explained_variance_score(y_true, y_pred),# EVS: Explained variance — how much spread (variance) is captured; ignores any constant offset between y_true and y_pred.
     }
 
     if selected_optim_param not in metrics_dict:
@@ -227,13 +227,13 @@ def compute_and_print_regression_metrics(all_y_true, all_y_pred,print_metrics=Fa
         dict: A dictionary containing all computed metrics.
     """
 
-    R, _ = pearsonr(all_y_true, all_y_pred)
+    r, _ = pearsonr(all_y_true, all_y_pred)
     # Store metrics in a dictionary
     metrics_dict = {
-        "RMSE": np.sqrt(mean_squared_error(all_y_true, all_y_pred)),
         "MSE": mean_squared_error(all_y_true, all_y_pred),
+        "RMSE": np.sqrt(mean_squared_error(all_y_true, all_y_pred)),
         "MAE":  mean_absolute_error(all_y_true, all_y_pred),
-        "R": R,
+        "r": r,
         "R2":   r2_score(all_y_true, all_y_pred),
         "EVS":  explained_variance_score(all_y_true, all_y_pred),
     }
@@ -267,12 +267,12 @@ def compute_and_print_regression_metrics(all_y_true, all_y_pred,print_metrics=Fa
         y_true_bs = all_y_true[idx]
         y_pred_bs = all_y_pred[idx]
 
-        R, _ = pearsonr(y_true_bs, y_pred_bs)
+        r, _ = pearsonr(y_true_bs, y_pred_bs)
         # Recompute the metrics with boostrap
-        CI_metrics["RMSE"].append(float(np.sqrt(mean_squared_error(y_true_bs, y_pred_bs))))
         CI_metrics["MSE"].append(float(mean_squared_error(y_true_bs, y_pred_bs)))
+        CI_metrics["RMSE"].append(float(np.sqrt(mean_squared_error(y_true_bs, y_pred_bs))))
         CI_metrics["MAE"].append(float(mean_absolute_error(y_true_bs, y_pred_bs)))
-        CI_metrics["R"].append(R)
+        CI_metrics["r"].append(r)
         CI_metrics["R2"].append(float(r2_score(y_true_bs, y_pred_bs)))
         CI_metrics["EVS"].append(float(explained_variance_score(y_true_bs, y_pred_bs)))
 

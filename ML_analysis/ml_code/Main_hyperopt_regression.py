@@ -32,7 +32,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # Load dataset
 selected_dataset = "BIO03_EXP08_GS"
 selected_model = "SVM" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
-selected_optim_param = "R" # choose from: RMSE, MSE,MAE,R,R2,EVS
+selected_optim_param = "r" # choose from: RMSE, MSE,MAE,r,R2,EVS
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
