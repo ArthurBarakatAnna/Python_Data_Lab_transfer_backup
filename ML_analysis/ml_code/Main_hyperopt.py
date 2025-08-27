@@ -29,9 +29,9 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO03_EXP08_H"
-selected_model = "SVM" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
-selected_optim_param = "b_acc" # choose from: acc,auc,b_acc,sens,prec,f1, mcc
+selected_dataset = "BIO03_EXP08_FE"
+selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
+selected_optim_param = "B_ACC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -41,28 +41,28 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 0  # Reproducibility
+seed = 42  # Reproducibility
 save_plot = True
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 10
-nb_feat_max = 10
+nb_feat_max = 16
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
-              "smote_k_neighbors":4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": False,
+              "smote_k_neighbors":2}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
+    "PCA" : {"do_PCA": True,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
         "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 3,
+        "n_components": 2,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -317,7 +317,7 @@ threshold = best_params.get("threshold", 0.5)
 final_conf_matrix = confusion_matrix(y_train_val_true, y_train_val_binary, labels=[0, 1])
 
 # Compute final performance metrics
-metrics = compute_and_print_classification_metrics(y_train_val_true, y_train_val_pred, threshold,print_metrics=True)
+metrics = compute_and_print_classification_metrics(y_train_val_true, y_train_val_pred, threshold,print_metrics=True,seed=seed)
 
 ### DISPLAY Model Performance
 save_name = generate_save_name(selected_dataset, selected_model, best_params,task=task)
@@ -388,7 +388,7 @@ else:
                                      top_n=nb_feat_max,save_plot=save_plot,importance_type="gain")
 # %% COMPUTE FINAL TEST RESULTS
 if split_cv_param.get("split_type") is not None:
-    compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold,print_metrics=True)
+    compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold,print_metrics=True,seed=seed)
 
     # Convert predictions to binary based on threshold
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
