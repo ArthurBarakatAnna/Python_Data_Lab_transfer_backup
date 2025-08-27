@@ -299,7 +299,7 @@ splits = get_cv_splits(X=X_train_val,y=y_train_val, cv_param=split_cv_param,task
 
 # %% RUN HYPEROPT
 trials = Trials()
-best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,seed=seed,task=task,selected_model=selected_model,
+best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,task=task,selected_model=selected_model,
                               preprocessing_param=preprocessing_param, selected_optim_param = selected_optim_param), space=models[selected_model]["hyperopt_space"],
                               algo=tpe.suggest, max_evals=max_evals,trials=trials,rstate=np.random.default_rng(seed))
 # Extract best kernel as best_params has indexes for hp.choice lists

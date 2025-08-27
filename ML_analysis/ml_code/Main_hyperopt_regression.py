@@ -31,8 +31,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP08_GS"
-selected_model = "ExtraTrees" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
-selected_optim_param = "R2" # choose from: RMSE, MSE,MAE,R2,EVS
+selected_model = "ElasticNet" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
+selected_optim_param = "R" # choose from: RMSE, MSE,MAE,R,R2,EVS
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -51,7 +51,7 @@ max_evals = 100 # number of evaluation round in hyperopt
 task = "regression" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 15
-nb_feat_max = 15
+nb_feat_max = 10
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
@@ -63,8 +63,8 @@ preprocessing_param = {
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 2,
+        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 1,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": False,
     "SEED" : seed
@@ -95,7 +95,7 @@ feature_eng_param = {
 split_cv_param = {
     "split_type" : None, # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.25,
-    "cv_type" :"KFOLD",# cy_type can be LOO, KFOLD
+    "cv_type" :"LOO",# cy_type can be LOO, KFOLD
     "n_folds" : 4,
     "shuffle":True,
     "seed":seed}
@@ -263,7 +263,7 @@ splits = get_cv_splits(X=X_train_val,y=y_train_val, cv_param=split_cv_param,task
 
 # %% RUN HYPEROPT
 trials = Trials()
-best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,seed=seed,task=task,selected_model=selected_model,
+best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,task=task,selected_model=selected_model,
                               preprocessing_param=preprocessing_param, selected_optim_param = selected_optim_param), space=models[selected_model]["hyperopt_space"],
                               algo=tpe.suggest, max_evals=max_evals,trials=trials,rstate=np.random.default_rng(seed))
 # Extract best kernel as best_params has indexes for hp.choice lists

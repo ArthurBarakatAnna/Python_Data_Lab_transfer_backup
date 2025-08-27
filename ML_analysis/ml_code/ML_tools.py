@@ -40,10 +40,11 @@ def get_shap_explainer(model, X_train, model_type="tree"):
     #print(shap_values.values)  # Check if all values are ~0
     return explainer, shap_values
 
-def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_param,selected_optim_param):
+def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,selected_optim_param):
     """ Function to optimize hyperparameters using LOO-CV """
 
-    scores = []
+
+    all_true, all_pred = [], []
 
     for train_idx, valid_idx in splits:
         X_train, X_valid = X[train_idx], X[valid_idx]
@@ -56,22 +57,32 @@ def hyperopt_train(params, X, y,splits,seed,task,selected_model,preprocessing_pa
             model = train_model(selected_model, X_train, y_train, task=task, model_params=params, threshold=threshold)
             # train model and do validation prediction
             y_valid_pred = make_prediction(model, X_valid, task=task)
-            scores.append(compute_single_classification_metric(y_valid, y_valid_pred, selected_optim_param=selected_optim_param,threshold=threshold))
-            #y_valid_pred_binary = [1 if pred >= threshold else 0 for pred in y_valid_pred]
-            #scores.append(balanced_accuracy_score(y_valid, y_valid_pred_binary))
-
+            all_true.append(y_valid)
+            all_pred.append(y_valid_pred)
         elif task == "regression":
             model = train_model(selected_model, X_train, y_train, task=task, model_params=params)
             # train model and do validation prediction
             y_valid_pred = make_prediction(model, X_valid, task=task)
-            scores.append(compute_single_regression_metric(y_valid, y_valid_pred, selected_optim_param=selected_optim_param))
+            all_true.append(y_valid)
+            all_pred.append(y_valid_pred)
+
         else:
             raise NotImplementedError
-    if task == "regression" and (selected_optim_param=="R2" or selected_optim_param=="EVS"):
-        return {"loss": 1-np.mean(scores), "status": STATUS_OK}
+
+    y_all = np.concatenate(all_true)
+    p_all = np.concatenate(all_pred)
+    if task == "regression":
+        score = compute_single_regression_metric(y_all, p_all, selected_optim_param)
     elif task == "classification":
-        return {"loss": 1-np.mean(scores), "status": STATUS_OK}
-    elif task == "regression" and (selected_optim_param=="RMSE" or selected_optim_param=="MSE" or selected_optim_param=="MAE"):
-        return {"loss": np.mean(scores), "status": STATUS_OK}
+        score = compute_single_classification_metric(y_all, p_all, selected_optim_param)
     else:
         raise NotImplementedError
+
+    if selected_optim_param in {"R", "R2", "EVS"}:
+        loss = (1 - score)
+    elif task == "classification":
+        loss = (1 - score)
+    else:
+        loss = score  # if you want to maximise a score, it's 1-score. else just score to minimize
+
+    return {"loss": float(loss), "status": STATUS_OK}
