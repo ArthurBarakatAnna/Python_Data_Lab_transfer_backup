@@ -42,12 +42,12 @@ print(f"Starting fold processing at {time.time()}")
 # %% SETUP PARAMETERS
 # Set parameters
 seed = 42  # Reproducibility
-save_plot = True
+save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 10
-nb_feat_max = 16
+nb_feat_max = 10
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
@@ -55,13 +55,13 @@ nb_datapoints = X_original.shape[0]
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors":2}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": True,
+    "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
         "n_components": 2,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
