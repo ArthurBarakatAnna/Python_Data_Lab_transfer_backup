@@ -31,7 +31,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP08_GS"
-selected_model = "ElasticNet" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
+selected_model = "SVM" # choose from: Ridge,SVM, AdaBoost, XGBoost,ElasticNet,Huber,RandomForest,ExtraTrees
 selected_optim_param = "R" # choose from: RMSE, MSE,MAE,R,R2,EVS
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -46,11 +46,11 @@ print(label_range)
 # %% SETUP PARAMETERS
 # Set parameters
 seed = 3  # Reproducibility
-save_plot = False
+save_plot = True
 max_evals = 100 # number of evaluation round in hyperopt
 task = "regression" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_PC = 15
+nb_PC = 10
 nb_feat_max = 10
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
@@ -63,8 +63,8 @@ preprocessing_param = {
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 1,
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 5,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": False,
     "SEED" : seed
@@ -93,7 +93,7 @@ feature_eng_param = {
 
 # split and cv parameters
 split_cv_param = {
-    "split_type" : None, # comment this line for no split, stratified, classic, or custom_imbalanced
+    "split_type" : "classic", # comment this line for no split, stratified, classic, or custom_imbalanced
     "test_size" : 0.25,
     "cv_type" :"LOO",# cy_type can be LOO, KFOLD
     "n_folds" : 4,
@@ -350,7 +350,13 @@ if split_cv_param.get("split_type") is not None:
                               selected_metric=selected_optim_param, title="Permutation Test",
                               save_path=f"results/permutation_test_distribution_{save_name}.png",
                               save_plot=save_plot)
-
+# run it for RMSE specifically
+    score_rand,limit5,limit95 = significance_permutation_test(model, X_test_prepro, y_test_true, true_score=metrics["RMSE"],
+                                           seed=seed, nb_of_permutation=5000, selected_metric="RMSE", task=task)
+    plot_permutation_distribution(score_rand,limit5,limit95, true_score=metrics["RMSE"],
+                              selected_metric="RMSE", title="Permutation Test Using RMSE",
+                              save_path=f"results/permutation_test_distribution_(RMSE)_{save_name}.png",
+                              save_plot=save_plot)
 # %% SAVE CODE SNAPSHOT
 # ---- Save snapshot of this script ----
 if save_plot:
