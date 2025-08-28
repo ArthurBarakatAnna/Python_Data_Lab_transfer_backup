@@ -78,7 +78,7 @@ def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,s
     else:
         raise NotImplementedError
 
-    if selected_optim_param in {"R", "R2", "EVS"}:
+    if selected_optim_param in {"r", "R2", "EVS"}:
         loss = (1 - score)
     elif task == "classification":
         loss = (1 - score)
