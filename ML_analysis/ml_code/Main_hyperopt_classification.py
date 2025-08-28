@@ -369,7 +369,7 @@ if selected_model != "Lightgbm":
         feature_ranking = plot_shap_summary(model, X_train_real, feat_names=feature_names, model_type=model_type,
                                             save_path=f"results/shap_summary_{save_name}.png", save_plot=save_plot)
         _ = plot_shap_bar(model, X_train_real, feat_names=feature_names, model_type=model_type,
-                          save_path=f"results/shap_bar_{save_name}.png")
+                          save_path=f"results/shap_bar_{save_name}.png", save_plot=save_plot)
     else:
         feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
         _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
