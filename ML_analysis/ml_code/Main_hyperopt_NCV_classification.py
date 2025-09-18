@@ -43,7 +43,7 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 3  # Reproducibility
+seed = 42  # Reproducibility
 save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
@@ -73,7 +73,7 @@ preprocessing_param = {
 # CV params
 outer_cv_param = {
     "cv_type": "STRAT",
-    "n_folds": 10,
+    "n_folds": 2,
     "shuffle": True,
     "seed": seed}
 inner_cv_param = {
@@ -159,6 +159,7 @@ all_outer_true = []
 all_outer_pred = []
 all_outer_pred_binarized = []
 inner_metrics = defaultdict(list)
+outer_metrics = defaultdict(list)
 outer_thresholds = []  # pour agréger un seuil global simple (ex: médiane)
 
 # Optionnel : suivre ce que fait Hyperopt dans chaque fold
@@ -215,6 +216,13 @@ for train_idx, test_idx in outer_splits:
     # -- PRED sur le test outer
     y_pred_outer = make_prediction(model, Xte_fit, task=task).ravel()
 
+    # compute outer fold metrics
+    metric_dict,_ = compute_and_print_classification_metrics(all_y_true=y_test_outer,all_y_pred=y_pred_outer,threshold=threshold,print_boostrap=False,seed=seed)
+
+    for key, value in metric_dict.items():
+        outer_metrics[key].append(value)
+
+
     # -- Stockage agrégé
     all_outer_true.append(y_test_outer)
     all_outer_pred.append(y_pred_outer)
@@ -227,16 +235,33 @@ for preds_fold, threshold in zip(all_outer_pred, outer_thresholds):
     all_outer_pred_binarized.append(binarized)  # On empile les blocs
 
 # Fusion propre à la fin
-all_outer_true = np.concatenate(all_outer_true)
-all_outer_pred = np.concatenate(all_outer_pred)
-all_outer_pred_binarized = np.concatenate(all_outer_pred_binarized)
+all_outer_true_conc = np.concatenate(all_outer_true)
+all_outer_pred_conc = np.concatenate(all_outer_pred)
+all_outer_pred_binarized_conc = np.concatenate(all_outer_pred_binarized)
+# %% PLOT figures
+save_name = generate_save_name(selected_dataset,task=task)
+
+plot_metrics_boxplot(outer_metrics, save_path=f"results/ncv_outer_fold_prediction_distribution_{save_name}.png",save_plot=save_plot)
+
+mean_auc = plot_mean_roc_curve(list_y_true=all_outer_true,list_y_pred=all_outer_pred,save_path=f"results/roc_curve_test_{save_name}.png",save_plot=save_plot)
+plot_outer_fold_predictions(X=X_original,y=y_original,outer_splits=outer_splits,outer_true_labels=all_outer_true,outer_predictions=all_outer_pred,
+    preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0, 1],title=f"Prediction Distribution Nested CV Using ({selected_model})",
+    save_path=f"results/ncv_outer_fold_prediction_distribution_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+
+plot_calibration_curve(y_true=all_outer_true_conc,y_pred_proba=all_outer_pred_conc,n_bins=10,title=f"Calibration Curve Nested CV - {selected_model}",
+                       save_path=f"results/calibration_curve_{save_name}.png",save_plot=save_plot,legend_label=selected_model)
+
+cm = confusion_matrix(all_outer_true_conc, all_outer_pred_binarized_conc)
+plot_confusion_matrix(conf_matrix=cm,labels=label_name,title=f" Confusion Matrix Nested CV Using {selected_model}",
+    save_path=f"results/confusion_matrix_NCV_{save_name}.png",save_plot=save_plot,normalize=True)
+
 
 # Seuil global simple = médiane des seuils inner (tu peux changer la règle si besoin)
 global_threshold = float(np.median(outer_thresholds)) if len(outer_thresholds) > 0 else 0.5
 
 print("\n=== Résumé final (Outer Aggregation) ===")
-metrics, ci = compute_and_print_classification_metrics(all_y_true=all_outer_true,all_y_pred=all_outer_pred,all_y_pred_binary=all_outer_pred_binarized,threshold=global_threshold,
-    print_boostrap=True,seed=seed)
+outer_metrics, outer_metrics_ci = compute_and_print_classification_metrics(all_y_true=all_outer_true_conc,all_y_pred=all_outer_pred_conc,
+        all_y_pred_binary=all_outer_pred_binarized_conc,threshold=global_threshold,print_boostrap=True,seed=seed)
 
 print("\n=== Résumé final (Inner folds) ===")
 for key,value in inner_metrics.items():
@@ -245,8 +270,29 @@ for key,value in inner_metrics.items():
     std_v = np.std(value)
     print(f"{key}: [{values_str}]")
     print(f"{key} (moyenne ± std): {mean_v:.2f} ± {std_v:.2f}")
+# %% TRAIN PRODUCTION MODEL AND COMPUTE SHAP PLOTS
 
+# retrain the model on the whole dataset for SHAP
+X_final, y_final, X_test_prepro,_ = preprocess_data(X_original,y_original,preprocessing_param,task=task)
+# Train and predict using the selected model
+model = train_model(selected_model, X_final, y_final, task="classification", model_params=best_params)
 
+# Run SHAP on the final trained model, but skip SMOTE fake points
+if preprocessing_param["SMOTE"]["do_SMOTE"] == True:
+    preprocessing_param["SMOTE"]["do_SMOTE"] = False
+X_final_no_smote, _, _, _ = preprocess_data(X_original, y_original, preprocessing_param,task=task)
+feature_ranking = plot_shap_summary(model, X_final_no_smote, feat_names=feature_names, model_type=model_type,
+                                    save_path=f"results/shap_summary_NCV_{save_name}.png", save_plot=save_plot)
+
+# _ = plot_shap_bar(model, X_final_no_smote, feat_names=feature_names, model_type=model_type,save_path=f"results/shap_bar_NCV_{save_name}.png", save_plot=save_plot)
+top_features = [feature_ranking[i][0] for i in range(2)]
+top_feature_indices = [feature_names.index(feat) for feat in top_features]
+plot_outer_fold_predictions(X=X_original,y=y_original,outer_splits=outer_splits,outer_true_labels=all_outer_true,outer_predictions=all_outer_pred,
+    preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=top_feature_indices,title=f"Prediction Distribution Nested CV Using ({selected_model})",
+    save_path=f"results/ncv_outer_fold_prediction_distribution_top_feat_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+# %% TIME BEFORE PLOT CLOSE
+# Keep plots open for a time in seconds
+plt.pause(180)
 
 
 

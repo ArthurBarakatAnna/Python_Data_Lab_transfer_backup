@@ -54,3 +54,15 @@ def generate_save_name(selected_dataset, selected_model=None, best_params=None,t
 
     return save_name
 
+def interpolate_colors(color_start, color_end, n):
+    """
+    Returns a list of n interpolated hex colors between two hex colors.
+    """
+    import matplotlib.colors as mcolors
+    start_rgb = np.array(mcolors.to_rgb(color_start))
+    end_rgb = np.array(mcolors.to_rgb(color_end))
+    interpolated_colors = [
+        mcolors.to_hex(start_rgb + (end_rgb - start_rgb) * i / max(n - 1, 1))
+        for i in range(n)
+    ]
+    return interpolated_colors

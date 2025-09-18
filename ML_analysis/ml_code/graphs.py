@@ -14,6 +14,9 @@ from sklearn.manifold import TSNE
 from sklearn.decomposition import PCA
 from matplotlib.colors import TwoSlopeNorm
 import os
+import pandas as pd
+from sklearn.calibration import calibration_curve
+from utility import interpolate_colors
 
 plt.rcParams.update({
     'font.family': 'Calibri',
@@ -219,6 +222,108 @@ def plot_classification_results(X, y, y_pred,preprocessing_param=None, feature_n
 
     plt.show(block=False)
 
+def plot_outer_fold_predictions(X, y, outer_splits, outer_predictions, outer_true_labels,preprocessing_param=None,
+                                feature_names=None, feat_to_plot=[0, 1],title="Prediction Distribution (Nested CV)",
+                                save_path="results/Classification_plots/ncv_prediction_distribution.png",save_plot=True,legend_labels=None):
+    """
+    Visualizes prediction outcomes from all outer test folds in Nested CV.
+    Concatenates all outer predictions and shows classification correctness on 2D projection.
+
+    Parameters:
+        X (ndarray): Original full feature matrix (before split).
+        y (ndarray): True labels (full dataset).
+        outer_splits (list of tuples): Outer CV splits (train_idx, test_idx).
+        outer_predictions (list of np.array): List of predicted probs or labels (outer test folds).
+        outer_true_labels (list of np.array): List of true labels for each outer test fold.
+        preprocessing_param (dict): Dictionary of preprocessing settings.
+        feature_names (list): List of feature names.
+        feat_to_plot (list): Indices of the two features to visualize.
+        title (str): Plot title.
+        save_path (str): Path to save the plot.
+        save_plot (bool): Whether to save the plot.
+        legend_labels (list): Labels for the two classes (e.g., ["Class 0", "Class 1"]).
+    """
+
+    preprocessing_param = copy.deepcopy(preprocessing_param)
+    preprocessing_param["SMOTE"]["do_SMOTE"] = False  # Disable SMOTE for visualization
+
+    all_X = []
+    all_y_true = []
+    all_y_pred = []
+
+    # Process each fold
+    for (train_idx, test_idx), y_pred, y_true in zip(outer_splits, outer_predictions, outer_true_labels):
+        X_test_fold = X[test_idx]
+        y_test_fold = y[test_idx]
+
+        # Preprocess each fold
+        _, _, X_test_processed, _ = preprocess_data(X[train_idx], y[train_idx],
+                                                    preprocessing_param=preprocessing_param,
+                                                    X_test=X_test_fold,
+                                                    task="classification")
+
+        all_X.append(X_test_processed)
+        all_y_true.append(y_true)
+        all_y_pred.append((y_pred > 0.5).astype(int))  # Binarize predictions
+
+    # Stack everything
+    all_X = np.vstack(all_X)
+    all_y_true = np.concatenate(all_y_true)
+    all_y_pred = np.concatenate(all_y_pred)
+
+    fig, ax = plt.subplots(figsize=(6, 5))
+
+    # Define colors and marker sizes
+    colors = {
+        (0, 0): "#28a828",  # Correct Class 0
+        (1, 1): "#00FF00",  # Correct Class 1
+        (0, 1): "#bf0000",  # Incorrect Class 0
+        (1, 0): "#ff0000"   # Incorrect Class 1
+    }
+    sizes = {0: 80, 1: 160}
+
+    # Scatter each point
+    for i in range(len(all_X)):
+        true_label = all_y_true[i]
+        pred_label = all_y_pred[i]
+        color = colors[(true_label, pred_label)]
+        marker = "^" if true_label == 0 else "o"
+        size = sizes[true_label]
+        ax.scatter(all_X[i, feat_to_plot[0]], all_X[i, feat_to_plot[1]],
+                   color=color, marker=marker, s=size, edgecolors="black")
+
+    # Labels
+    ax.set_xlabel(feature_names[feat_to_plot[0]] if feature_names else f"Feature {feat_to_plot[0]}")
+    ax.set_ylabel(feature_names[feat_to_plot[1]] if feature_names else f"Feature {feat_to_plot[1]}")
+    ax.set_title(title)
+
+    # Adjust limits
+    x_min, x_max = all_X[:, feat_to_plot[0]].min(), all_X[:, feat_to_plot[0]].max()
+    x_range = x_max - x_min
+    x_min -= 0.05 * x_range
+    x_max += 0.25 * x_range
+    ax.set_xlim(x_min, x_max)
+
+    # Legend
+    if legend_labels is None:
+        legend_labels = ["Class 0", "Class 1"]
+    legend_handles = [
+        plt.scatter([], [], color="#28a828", marker="^", s=80, edgecolors="black", label=f"{legend_labels[0]} - Correct"),
+        plt.scatter([], [], color="#00FF00", marker="o", s=160, edgecolors="black", label=f"{legend_labels[1]} - Correct"),
+        plt.scatter([], [], color="#bf0000", marker="^", s=80, edgecolors="black", label=f"{legend_labels[0]} - Error"),
+        plt.scatter([], [], color="#ff0000", marker="o", s=160, edgecolors="black", label=f"{legend_labels[1]} - Error"),
+    ]
+    ax.legend(handles=legend_handles, loc="upper right", frameon=True)
+
+    # Save
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
+    plt.tight_layout()
+    if save_plot:
+        plt.savefig(save_path, dpi=600, bbox_inches="tight")
+        print(f"[Saved] Classification result plot at: {save_path}")
+
+    plt.show(block=False)
 
 
 
@@ -256,6 +361,82 @@ def plot_final_roc_curve(y_true, y_pred_probs, title="ROC Curve (LOOCV)", save_p
     if save_plot:
         plt.savefig(save_path, dpi=600, bbox_inches="tight")  # Save the figure
     plt.show(block=False)  # Prevents freezing in interactive environments
+
+
+def plot_mean_roc_curve(list_y_true, list_y_pred, save_path=None, save_plot=False, title="Mean ROC Curve across Outer Folds"):
+    """
+    Plot the mean ROC curve with ±1 std envelope based on predictions from each outer fold.
+    This version shows the variability across folds, not just a single ROC from concatenated predictions.
+
+    Parameters:
+        list_y_true (List[array]): List of true labels for each outer fold.
+        list_y_pred (List[array]): List of predicted probabilities for each outer fold.
+        save_path (str): Filename to save the plot (e.g., "roc_ncv.png").
+        save_plot (bool): If True, saves the figure.
+        title (str): Title for the plot.
+
+    Returns:
+        float: Mean AUC across folds.
+    """
+
+    # Custom colors (extracted from image)
+    dot_blue = '#6399d8'
+    pink = '#f3d7e5'
+
+    # Interpolation base
+    mean_fpr = np.linspace(0, 1, 100)
+    tprs = []
+    aucs = []
+
+    # Loop over folds
+    for y_true, y_pred in zip(list_y_true, list_y_pred):
+        fpr, tpr, _ = roc_curve(y_true, y_pred)
+        interp_tpr = np.interp(mean_fpr, fpr, tpr)
+        interp_tpr[0] = 0.0
+        tprs.append(interp_tpr)
+        aucs.append(roc_auc_score(y_true, y_pred))
+
+    # Mean and std TPR
+    mean_tpr = np.mean(tprs, axis=0)
+    std_tpr = np.std(tprs, axis=0)
+    mean_auc = np.mean(aucs)
+    std_auc = np.std(aucs)
+    mean_tpr[-1] = 1.0
+
+    # Plot
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.plot(mean_fpr, mean_tpr, color=dot_blue,
+            label=f'Mean ROC (AUC = {mean_auc:.2f})', lw=2)
+
+    ax.fill_between(mean_fpr, mean_tpr - std_tpr, mean_tpr + std_tpr,
+                    color=dot_blue, alpha=0.6)
+
+    ax.plot([0, 1], [0, 1], color='grey', lw=1.5, linestyle='--')
+    ax.set_xlim([0.0, 1.0])
+    ax.set_ylim([0.0, 1.05])
+    ax.set_xlabel('False Positive Rate')
+    ax.set_ylabel('True Positive Rate')
+    ax.set_title(title)
+    ax.legend(loc="lower right")
+    ax.grid(True, linestyle="--", alpha=0.7)
+
+    # Save the figure if required
+    if save_plot and save_path is not None:
+        base_dir = "../results"
+        sub_dir = "ROC_plots"
+        plot_save_dir = os.path.join(base_dir, sub_dir)
+        os.makedirs(plot_save_dir, exist_ok=True)
+        file_name = os.path.basename(save_path)
+        full_save_path = os.path.join(plot_save_dir, file_name)
+        plt.savefig(full_save_path, dpi=600, bbox_inches="tight")
+        print(f"[Saved] Mean ROC curve at: {full_save_path}")
+
+    plt.show(block=False)
+
+
+
+
+
 
 def plot_shap_summary(model, X_train, model_type="tree",feat_names=None, save_path=None, save_plot = False):
     """
@@ -1030,5 +1211,95 @@ def plot_permutation_distribution(score_rand,limit5,limit95, true_score, selecte
         save_path = os.path.join(base_dir, sub_dir, os.path.basename(save_path))
         plt.savefig(save_path, dpi=600, bbox_inches="tight")
 
+
+    plt.show(block=False)
+
+def plot_metrics_boxplot(metric_dict, title="Outer Fold Metrics", save_path="results/metrics_boxplot.png", save_plot=False):
+    """
+    Plots a boxplot with each metric shown in a different color from a blue-to-pink gradient.
+
+    Args:
+        metric_dict (dict): Dictionary of lists. Keys = metric names (e.g., "B_ACC", "AUC"),
+                            Values = list of scores (one per outer fold).
+        title (str): Plot title.
+        save_path (str): Path to save the plot.
+        save_plot (bool): Whether to save the plot.
+    """
+    # Prepare DataFrame from dict
+    data = []
+    for metric_name, scores in metric_dict.items():
+        for score in scores:
+            data.append({"Metric": metric_name, "Score": score})
+    df = pd.DataFrame(data)
+
+    # Define gradient from blue to pink
+    colors = interpolate_colors('#0062d4', '#ff0381', len(metric_dict))
+
+    # Map metric names to colors
+    metric_to_color = {metric: color for metric, color in zip(metric_dict.keys(), colors)}
+
+    # Create boxplot
+    fig, ax = plt.subplots(figsize=(10, 6))
+    sns.boxplot(data=df, x="Metric", y="Score", ax=ax,
+                palette=metric_to_color, showfliers=False, width=0.5, linewidth=2)
+
+    # Optional swarmplot overlay for visibility
+    sns.swarmplot(data=df, x="Metric", y="Score", ax=ax,
+                  color="black", size=8, alpha=1)
+
+    ax.set_title(title)
+    ax.set_xlabel("")
+    ax.set_ylabel("Metric Score")
+    plt.xticks(rotation=30)
+    ax.grid(True, linestyle='dotted', linewidth=0.5, alpha=0.7)
+
+    # Save
+    if save_plot:
+        base_dir = "../results"
+        sub_dir = "Metrics_plots"
+        os.makedirs(os.path.join(base_dir, sub_dir), exist_ok=True)
+        full_path = os.path.join(base_dir, sub_dir, os.path.basename(save_path))
+        plt.savefig(full_path, dpi=600, bbox_inches="tight")
+        print(f"[Saved] Metric boxplot at: {full_path}")
+
+    plt.show(block=False)
+
+
+
+def plot_calibration_curve(y_true, y_pred_proba, n_bins=10, strategy='uniform',
+                           title="Calibration Curve", save_path="results/calibration_curve.png",
+                           save_plot=False, legend_label="Model"):
+    """
+    Plots a calibration curve comparing predicted probabilities and observed frequencies.
+
+    Args:
+        y_true (array): Ground truth binary labels.
+        y_pred_proba (array): Predicted probabilities for the positive class.
+        n_bins (int): Number of bins for calibration.
+        strategy (str): 'uniform' or 'quantile' binning.
+        title (str): Plot title.
+        save_path (str): Path to save the plot.
+        save_plot (bool): If True, saves the plot.
+        legend_label (str): Label for the legend.
+    """
+    prob_true, prob_pred = calibration_curve(y_true, y_pred_proba, n_bins=n_bins, strategy=strategy)
+
+    fig, ax = plt.subplots(figsize=(6, 6))
+    ax.plot(prob_pred, prob_true, marker='o', linewidth=2, label=legend_label)
+    ax.plot([0, 1], [0, 1], linestyle='--', color='gray', label='Perfectly Calibrated')
+    ax.set_xlabel("Predicted Probability")
+    ax.set_ylabel("True Probability")
+    ax.set_title(title)
+    ax.grid(True, linestyle='dotted', alpha=0.7)
+    ax.legend(loc="upper left")
+
+    # Save
+    if save_plot:
+        base_dir = "../results"
+        sub_dir = "Metrics_plots"
+        os.makedirs(os.path.join(base_dir, sub_dir), exist_ok=True)
+        full_path = os.path.join(base_dir, sub_dir, os.path.basename(save_path))
+        plt.savefig(full_path, dpi=600, bbox_inches="tight")
+        print(f"[Saved] Calibration curve at: {full_path}")
 
     plt.show(block=False)

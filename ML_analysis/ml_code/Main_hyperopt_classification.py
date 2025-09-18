@@ -322,7 +322,7 @@ threshold = best_params.get("threshold", 0.5)
 final_conf_matrix = confusion_matrix(y_train_val_true, y_train_val_binary, labels=[0, 1])
 
 # Compute final performance metrics
-metrics = compute_and_print_classification_metrics(y_train_val_true, y_train_val_pred, threshold,print_metrics=True,seed=seed)
+metrics = compute_and_print_classification_metrics(y_train_val_true, y_train_val_pred, threshold,print_boostrap=True,seed=seed)
 
 ### DISPLAY Model Performance
 save_name = generate_save_name(selected_dataset, selected_model, best_params,task=task)
@@ -393,7 +393,7 @@ else:
                                      top_n=nb_feat_max,save_plot=save_plot,importance_type="gain")
 # %% COMPUTE FINAL TEST RESULTS
 if split_cv_param.get("split_type") is not None:
-    compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold,print_metrics=True,seed=seed)
+    compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold,print_boostrap=True,seed=seed)
 
     # Convert predictions to binary based on threshold
     y_test_pred_binary = [1 if pred >= threshold else 0 for pred in y_test_pred]
