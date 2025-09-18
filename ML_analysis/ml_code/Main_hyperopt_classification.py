@@ -29,7 +29,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO03_EXP08_FE"
+selected_dataset = "BIO03_EXP09_D5_HAT"
 selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "B_ACC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
 # load the data
@@ -47,26 +47,28 @@ max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_PC = 10
-nb_feat_max = 10
+nb_feat_max = 15
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
-              "smote_k_neighbors":2}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
+              "smote_k_neighbors":4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
     "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 2,
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 1,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
 }
+
+
 
 # creating new features from existing data
 feature_eng_param = {
@@ -111,7 +113,8 @@ if selected_dataset == "BIO02":
     label_name = ["Immature", "Mature"]
 elif selected_dataset == "BIO02_EXP06":
     label_name = ["Immature", "Mature"]
-elif selected_dataset == "BIO03" or selected_dataset == "BIO03_EXP07_D8" or selected_dataset == "BIO03_EXP07_D3" or selected_dataset == "BIO03_EXP07_D8_D3":
+elif selected_dataset == "BIO03" or selected_dataset == "BIO03_EXP07_D8" or selected_dataset == "BIO03_EXP07_D3" or selected_dataset == "BIO03_EXP07_D8_D3"\
+        or selected_dataset == "BIO03_EXP09_D3"or selected_dataset == "BIO03_EXP09_D5":
     label_name = ["Arrested", "Developped"]
 elif selected_dataset == "EXP06_07" :
     label_name = ["Immature", "Mature"]
@@ -119,7 +122,9 @@ elif selected_dataset == "BIO03_EXP08_FE":
     label_name = ["Early Blasto", "Fully Exp Blasto"]
 elif selected_dataset == "BIO03_EXP08_H":
     label_name = ["Not hatched", "Hatched"]
-elif selected_dataset == "ML_test":
+elif selected_dataset == "BIO03_EXP09_D5_HA" or selected_dataset == "BIO03_EXP09_D5_HAT":
+    label_name = ["Not EXPBL/HA", "EXPBL/HA"]
+elif selected_dataset == "ML_test_cla":
     label_name = ["Class0", "Class1"]
 
 # Define available models, training functions, and hyperparameter spaces
@@ -368,11 +373,11 @@ if selected_model != "Lightgbm":
         X_train_real, _, _, _ = preprocess_data(X_train_val, y_train_val, preprocessing_param,task=task)
         feature_ranking = plot_shap_summary(model, X_train_real, feat_names=feature_names, model_type=model_type,
                                             save_path=f"results/shap_summary_{save_name}.png", save_plot=save_plot)
-        _ = plot_shap_bar(model, X_train_real, feat_names=feature_names, model_type=model_type,
-                          save_path=f"results/shap_bar_{save_name}.png", save_plot=save_plot)
+       # _ = plot_shap_bar(model, X_train_real, feat_names=feature_names, model_type=model_type,
+       #                   save_path=f"results/shap_bar_{save_name}.png", save_plot=save_plot)
     else:
         feature_ranking = plot_shap_summary(model, X_train, feat_names =feature_names,model_type=model_type, save_path=f"results/shap_summary_{save_name}.png",save_plot=save_plot)
-        _= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
+        #_= plot_shap_bar(model, X_train, feat_names =feature_names, model_type=model_type, save_path=f"results/shap_bar_{save_name}.png")
 #plot_shap_dependence(model, X_train, feature_idx=0, model_type=model_type, save_path=f"results/shap_dependence_{save_name}.png",save_plot=save_plot)
 # warning, this plot prevents others to open for an unkown reason, so make it the last one
 #plot_shap_decision_for_binary(model, X_train, model_type=model_type, feat_names=feature_names, save_path=f"results/shap_decision_all_{save_name}.png",save_plot=save_plot)

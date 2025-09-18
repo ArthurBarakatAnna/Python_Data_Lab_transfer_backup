@@ -108,7 +108,7 @@ def compute_single_regression_metric(y_true, y_pred, selected_optim_param):
 
     return metrics_dict[selected_optim_param]
 
-def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,print_metrics=False,seed = None):
+def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,y_test_pred_binary=None,print_metrics=False,seed = None):
     """
     Computes and prints final performance metrics for a classification model.
 
@@ -121,8 +121,9 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,pr
     Returns:
         dict: A dictionary containing all computed metrics.
     """
-    # some metrics requires proba instead of binary classification
-    y_test_pred_binary = np.array([1 if pred >= threshold else 0 for pred in all_y_pred])
+    if y_test_pred_binary is None:
+        # some metrics requires proba instead of binary classification
+        y_test_pred_binary = np.array([1 if pred >= threshold else 0 for pred in all_y_pred])
 
     # Compute final performance metrics
     final_accuracy = accuracy_score(all_y_true, y_test_pred_binary)

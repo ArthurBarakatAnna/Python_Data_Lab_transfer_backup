@@ -12,6 +12,9 @@ import shap
 from hyperopt import  STATUS_OK
 from preprocessing import preprocess_data
 
+from functools import partial
+from hyperopt import fmin, tpe, space_eval, Trials
+
 def get_shap_explainer(model, X_train, model_type="tree"):
     """
     Select the correct SHAP explainer based on model type.
@@ -86,3 +89,62 @@ def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,s
         loss = score  # if you want to maximise a score, it's 1-score. else just score to minimize
 
     return {"loss": float(loss), "status": STATUS_OK}
+
+def run_hyperopt_on_inner(X, y,inner_splits,space,task,selected_model,preprocessing_param,selected_optim_param,max_evals=50,trials=None,seed=42):
+    """
+    run_hyperopt_on_inner
+
+    Thin wrapper to run Hyperopt over the inner-CV loop.
+    - Uses your existing objective `hyperopt_train(...)`, which already:
+      * refits preprocessing per inner fold,
+      * trains, predicts, and computes the loss on the validation fold(s).
+    - Returns `best_params` (via `space_eval`), ready to:
+      (i) replay inner-CV with `perform_cv(...)` for diagnostics/plots, and
+      (ii) refit on the full outer-train and predict on the outer-test.
+
+    Args:
+        X, y (ndarray): Data from the *outer-train* (features and labels).
+        inner_splits (list of tuples): (train_idx, val_idx) for inner CV.
+        space (dict of hp.*): Hyperopt search space (see `ML_models.get_hyperopt_space`).
+        task (str): "classification" or "regression".
+        selected_model (str): Model name (e.g., "XGBoost").
+        preprocessing_param (dict): Preprocessing parameters (SMOTE, PCA, OPLS, etc.).
+        selected_optim_param (str): Optimization metric key (e.g., "B_ACC", "AUC", "RMSE", ...).
+        max_evals (int): Number of Hyperopt trials.
+        trials (hyperopt.Trials | None): Optional Trials object to log trials.
+        seed (int): Random seed for reproducibility.
+
+    Returns:
+        dict: best_params as a plain dictionary from `space_eval(space, best_idx)`.
+    """
+    # Ensure a Trials object exists (your main may pass one already)
+    if trials is None:
+        trials = Trials()
+
+    # Objective = your existing function that runs inner-CV and returns a loss
+    objective = partial(
+        hyperopt_train,
+        X=X, y=y,
+        splits=inner_splits,
+        task=task,
+        selected_model=selected_model,
+        preprocessing_param=preprocessing_param,
+        selected_optim_param=selected_optim_param
+    )
+
+    # Run the search
+    best_idx = fmin(
+        fn=objective,
+        space=space,
+        algo=tpe.suggest,
+        max_evals=max_evals,
+        trials=trials,
+        rstate=np.random.default_rng(seed)
+    )
+
+    # Convert Hyperopt's choice indices into a readable param dict
+    best_params = space_eval(space, best_idx)
+
+    # Note: if "threshold" is part of the space (classification), it will be in best_params already.
+    print(f"[Hyperopt inner] Best hyperparameters: {best_params}")
+    return best_params

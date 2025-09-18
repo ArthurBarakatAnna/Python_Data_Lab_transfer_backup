@@ -19,6 +19,8 @@ from sklearn.mixture import GaussianMixture
 from sklearn.naive_bayes import GaussianNB
 from config import DEFAULT_PARAMS  # Import hyperparameter defaults
 import inspect  # Import inspect module to check function signatures
+from hyperopt import hp
+import math
 
 def get_model(model_name, task=None, model_params=None,seed = 42):
     """
@@ -141,3 +143,135 @@ def get_model(model_name, task=None, model_params=None,seed = 42):
 
     return model
 
+def get_hyperopt_space(model_name, task="classification"):
+    """
+    Initializes the correct model with given hyperparameters for either classification or regression.
+
+    Args:
+        model_name (str): Model name (e.g., "SVM", "XGBoost", "GMM").
+        task (str): Either "classification" or "regression
+
+    Returns:
+        spaces: hyperparam space to optimize, and select the one for a specific model.
+    """
+    if task == "classification":
+        spaces = {
+            "QDA": {
+                "reg_param": hp.uniform("reg_param", 0.01, 1.0),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "LDA": {
+                # LDA a peu d'hyperparams stables; on ne met pas de threshold si tu ne le veux pas globalement
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "GMM": {
+                "n_components": hp.choice("n_components", [2, 3, 4, 5, 10]),
+                "covariance_type": hp.choice("covariance_type", ["full", "tied", "diag", "spherical"]),
+                "max_iter": hp.choice("max_iter", [200, 500, 1000, 2000]),
+            },
+            "NB": {
+                "var_smoothing": hp.loguniform("var_smoothing", -9, -3),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "SVM": {
+                "C": hp.uniform("C", 0.1, 10.0),
+                "kernel": hp.choice("kernel", ["linear", "rbf", "sigmoid"]),
+                "gamma": hp.choice("gamma", ["scale", "auto"]),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "Ridge": {
+                "alpha": hp.uniform("alpha", 0.0, 10.0),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "Logistic": {
+                "C": hp.uniform("C", 0.01, 5.0),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "AdaBoost": {
+                "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
+                "learning_rate": hp.uniform("learning_rate", 0.01, 1.0),
+                "tree_depth": hp.choice("tree_depth", [1, 3, 5, 10]),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "XGBoost": {
+                "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
+                "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
+                "max_depth": hp.choice("max_depth", [3, 5, 7]),
+                "gamma": hp.uniform("gamma", 0.0, 0.5),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "Lightgbm": {
+                "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
+                "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
+                "max_depth": hp.choice("max_depth", [-1, 3, 5, 7]),
+                "num_leaves": hp.choice("num_leaves", [15, 25, 51]),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "CatBoost": {
+                "iterations": hp.choice("iterations", [50, 100, 200]),
+                "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
+                "depth": hp.choice("depth", [3, 4, 5, 7, 10]),
+                "l2_leaf_reg": hp.uniform("l2_leaf_reg", 1.0, 10.0),
+                "threshold": hp.uniform("threshold", 0.1, 0.9),
+            },
+            "KNN": {
+                "n_neighbors": hp.choice("n_neighbors", list(range(1, 20))),
+                # Optionnel : "threshold" si tu veux calibrer un score décisionnel
+            },
+        }
+    else:  # regression
+        spaces = {
+            "SVM": {
+                "C": hp.uniform("C", 0.1, 10.0),
+                "kernel": hp.choice("kernel", ["linear", "rbf", "sigmoid"]),
+                "gamma": hp.choice("gamma", ["scale", "auto"]),
+            },
+            "XGBoost": {
+                "n_estimators": hp.choice("n_estimators", [100, 200, 400]),
+                "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
+                "max_depth": hp.choice("max_depth", [3, 5, 7]),
+                "gamma": hp.uniform("gamma", 0.0, 0.5),
+            },
+            "AdaBoost": {
+                "n_estimators": hp.choice("n_estimators", [50, 100, 200]),
+                "learning_rate": hp.uniform("learning_rate", 0.01, 1.0),
+                "tree_depth": hp.choice("tree_depth", [1, 3, 5, 10])
+            },
+            "Lightgbm": {
+                "n_estimators": hp.choice("n_estimators", [100, 200, 400]),
+                "learning_rate": hp.uniform("learning_rate", 0.01, 0.3),
+                "max_depth": hp.choice("max_depth", [-1, 3, 5, 7]),
+                "num_leaves": hp.choice("num_leaves", [15, 25, 51]),
+            },
+            "Ridge": {
+                "alpha": hp.uniform("alpha", 0.0, 10.0),
+            },
+            "ElasticNet": {
+                "alpha": hp.loguniform("alpha", math.log(1e-5), 0.0),   # ~ [0.00001, 1]
+                "l1_ratio": hp.uniform("l1_ratio", 0.0, 1.0),
+                "selection": hp.choice("EN_selection", ["cyclic", "random"])
+            },
+            "Huber": {
+                "alpha": hp.loguniform("alpha", math.log(1e-5), 0.0),
+                "epsilon": hp.uniform("epsilon", 1.1, 2.5),
+            },
+            "RandomForest": {
+                "n_estimators": hp.choice("RF_n_estimators", [200, 400, 500, 750]),
+                "max_depth": hp.choice("RF_max_depth", [None, 3, 5, 10, 20, 30]),
+                "min_samples_split": hp.choice("RF_min_samples_split", [3, 4, 5]),
+                "min_samples_leaf": hp.choice("RF_min_samples_leaf", [1, 2, 4]),
+                "max_features": hp.choice("RF_max_features", ["sqrt", "log2", "int"]),
+                "bootstrap": hp.choice("RF_bootstrap", [True, False]),
+            },
+            "ExtraTrees": {
+                "n_estimators": hp.choice("ET_n_estimators", [300, 600, 900]),
+                "max_depth": hp.choice("ET_max_depth", [None, 8, 12, 16, 24, 32]),
+                "min_samples_split": hp.choice("ET_min_samples_split", [2, 5, 10]),
+                "min_samples_leaf": hp.choice("ET_min_samples_leaf", [1, 2, 4]),
+                "max_features": hp.choice("ET_max_features", ["sqrt", "log2", 0.5, 0.8, None]),
+                "bootstrap": hp.choice("ET_bootstrap", [False, True]),
+            },
+        }
+    if model_name not in spaces:
+        raise ValueError(f"Espace Hyperopt non défini pour '{model_name}' ({task}).")
+    return spaces[model_name]
