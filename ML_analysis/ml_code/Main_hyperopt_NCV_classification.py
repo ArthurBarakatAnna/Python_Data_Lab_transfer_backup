@@ -20,7 +20,7 @@ import shutil
 from datetime import datetime
 from hyperopt import fmin, tpe, space_eval, Trials
 from graphs import *
-
+from collections import defaultdict
 # Prevent Joblib multiprocessing issues, it depends on your computer, and only important for large datasets or heavy computation
 # note that hyperopt isn't multiprocessing so far
 #os.environ["LOKY_MAX_CPU_COUNT"] = "32"  # Limits Joblib
@@ -43,7 +43,7 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 42  # Reproducibility
+seed = 3  # Reproducibility
 save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
@@ -64,7 +64,7 @@ preprocessing_param = {
     "STAND": {"do_standardize": True},
     "OPLS": {
         "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 1,
+        "n_components": 2,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -73,7 +73,7 @@ preprocessing_param = {
 # CV params
 outer_cv_param = {
     "cv_type": "STRAT",
-    "n_folds": 5,
+    "n_folds": 10,
     "shuffle": True,
     "seed": seed}
 inner_cv_param = {
@@ -158,6 +158,7 @@ outer_splits = get_cv_splits(X_original, y=y_original, cv_param=outer_cv_param, 
 all_outer_true = []
 all_outer_pred = []
 all_outer_pred_binarized = []
+inner_metrics = defaultdict(list)
 outer_thresholds = []  # pour agréger un seuil global simple (ex: médiane)
 
 # Optionnel : suivre ce que fait Hyperopt dans chaque fold
@@ -177,41 +178,23 @@ for train_idx, test_idx in outer_splits:
 
     # -- HYPEROPT sur les inner splits (préprocessing refitté dans hyperopt_train)
     trials = Trials()
-    best_params = run_hyperopt_on_inner(
-        X_train_outer, y_train_outer,
-        inner_splits=inner_splits,
-        space=space,
-        task=task,
-        selected_model=selected_model,
-        preprocessing_param=preprocessing_param,
-        selected_optim_param=selected_optim_param,
-        max_evals=max_evals,
-        trials=trials,
-        seed=seed
-    )
+    best_params = run_hyperopt_on_inner(X_train_outer, y_train_outer,inner_splits=inner_splits,space=space,task=task,selected_model=selected_model,
+        preprocessing_param=preprocessing_param,selected_optim_param=selected_optim_param,max_evals=max_evals,trials=trials,seed=seed)
     outer_trials.append(trials)
 
     # Récup du seuil (si inclus dans l’espace), sinon fallback à 0.5
     threshold = best_params.get("threshold", 0.5)
 
     # -- (Option demandé) Rejouer la CV interne avec les best_params pour stats/plots "inner"
-    y_true_inner, y_pred_inner, y_pred_bin_inner = perform_cv(
-        X_train_outer, y_train_outer,
-        selected_model=selected_model,
-        best_params=best_params,
-        preprocessing_param=preprocessing_param,
-        cv_param=inner_cv_param,
-        task=task
-    )
+    y_true_inner, y_pred_inner, y_pred_bin_inner = perform_cv(X_train_outer, y_train_outer,selected_model=selected_model,best_params=best_params,
+        preprocessing_param=preprocessing_param,cv_param=inner_cv_param,task=task
+                                                              )
     # Affiche/stocke des stats "inner" si tu veux (ici on reste concis)
-    compute_single_classification_metric(y_true_inner, y_pred_inner, selected_optim_param, threshold=threshold)
-    _ = compute_and_print_classification_metrics(
-        all_y_true=y_true_inner,
-        all_y_pred=y_pred_inner,
-        threshold=threshold,
-        print_metrics=True,
-        seed=seed
-    )
+    # don't want boostrap computation every single time.
+    metric_dict,_ = compute_and_print_classification_metrics(all_y_true=y_true_inner,all_y_pred=y_pred_inner,threshold=threshold,print_boostrap=False,seed=seed)
+
+    for key, value in metric_dict.items():
+        inner_metrics[key].append(value)
 
     # -- REFIT sur tout le train outer avec best_params
     Xtr_fit, ytr_fit, Xte_fit, _ = preprocess_data(
@@ -251,19 +234,17 @@ all_outer_pred_binarized = np.concatenate(all_outer_pred_binarized)
 # Seuil global simple = médiane des seuils inner (tu peux changer la règle si besoin)
 global_threshold = float(np.median(outer_thresholds)) if len(outer_thresholds) > 0 else 0.5
 
-metrics, ci = compute_and_print_classification_metrics(
-    all_y_true=all_outer_true,
-    all_y_pred=all_outer_pred,
-    y_test_pred_binary=all_outer_pred_binarized,
-    threshold=global_threshold,
-    print_metrics=True,
-    seed=seed
-)
-
 print("\n=== Résumé final (Outer Aggregation) ===")
-for k, v in metrics.items():
-    lo, hi = ci[k]
-    print(f"{k}: {v:.4f}  (95% CI: {lo:.4f} – {hi:.4f})")
+metrics, ci = compute_and_print_classification_metrics(all_y_true=all_outer_true,all_y_pred=all_outer_pred,all_y_pred_binary=all_outer_pred_binarized,threshold=global_threshold,
+    print_boostrap=True,seed=seed)
+
+print("\n=== Résumé final (Inner folds) ===")
+for key,value in inner_metrics.items():
+    values_str = ", ".join([f"{val:.2f}" for val in value])
+    mean_v = np.mean(value)
+    std_v = np.std(value)
+    print(f"{key}: [{values_str}]")
+    print(f"{key} (moyenne ± std): {mean_v:.2f} ± {std_v:.2f}")
 
 
 

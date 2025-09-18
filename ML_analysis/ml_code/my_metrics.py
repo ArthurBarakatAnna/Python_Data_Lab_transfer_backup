@@ -108,7 +108,7 @@ def compute_single_regression_metric(y_true, y_pred, selected_optim_param):
 
     return metrics_dict[selected_optim_param]
 
-def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,y_test_pred_binary=None,print_metrics=False,seed = None):
+def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,all_y_pred_binary=None,print_boostrap=True,seed = None):
     """
     Computes and prints final performance metrics for a classification model.
 
@@ -116,24 +116,26 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,y_
         all_y_true (array-like): Ground truth labels.
         y_test_pred_binary (array-like): Binary predictions from the model.
         all_y_pred (array-like): Model's probability predictions or continuous outputs.
-        threshold(int): Threshold for classification.
+        threshold(float): Threshold for classification.
+        print_boostrap(bool): launches boostrapping after metric computation
+        seed(int): Random seed.
 
     Returns:
         dict: A dictionary containing all computed metrics.
     """
-    if y_test_pred_binary is None:
+    if all_y_pred_binary is None:
         # some metrics requires proba instead of binary classification
-        y_test_pred_binary = np.array([1 if pred >= threshold else 0 for pred in all_y_pred])
+        all_y_pred_binary = np.array([1 if pred >= threshold else 0 for pred in all_y_pred])
 
     # Compute final performance metrics
-    final_accuracy = accuracy_score(all_y_true, y_test_pred_binary)
+    final_accuracy = accuracy_score(all_y_true, all_y_pred_binary)
     final_auc = roc_auc_score(all_y_true, all_y_pred)
-    final_recall = recall_score(all_y_true, y_test_pred_binary, zero_division=0)
-    final_precision = precision_score(all_y_true, y_test_pred_binary, zero_division=0)
-    final_balanced_accuracy = balanced_accuracy_score(all_y_true, y_test_pred_binary)
+    final_recall = recall_score(all_y_true, all_y_pred_binary, zero_division=0)
+    final_precision = precision_score(all_y_true, all_y_pred_binary, zero_division=0)
+    final_balanced_accuracy = balanced_accuracy_score(all_y_true, all_y_pred_binary)
     final_f1 = (2 * final_precision * final_recall) / (final_precision + final_recall) if (final_precision + final_recall) > 0 else 0
-    fnr_value, npv_value = compute_fnr_npv(all_y_true, y_test_pred_binary)
-    final_mcc = matthews_corrcoef(all_y_true, y_test_pred_binary)
+    fnr_value, npv_value = compute_fnr_npv(all_y_true, all_y_pred_binary)
+    final_mcc = matthews_corrcoef(all_y_true, all_y_pred_binary)
 
     # Store metrics in a dictionary
     metrics_dict = {
@@ -164,51 +166,51 @@ def compute_and_print_classification_metrics(all_y_true, all_y_pred,threshold,y_
         except Exception as e:
             print(f"MLflow logging failed: {e}")
     """
+    ci_dict = {}
+    if print_boostrap:
+        # Bootstrapping for 95% CIs
+        CI_metrics = {key: [] for key in metrics_dict.keys()}
+        n_boostrap = 5000
 
-    # Bootstrapping for 95% CIs
-    CI_metrics = {key: [] for key in metrics_dict.keys()}
-    n_boostrap = 5000
+        for i in tqdm(range(n_boostrap), desc="Bootstrapping"):
 
-    for i in tqdm(range(n_boostrap), desc="Bootstrapping"):
+            # Resample indices with replacement
+            idx = resample(np.arange(len(all_y_true)), replace = True,random_state=seed+i)
+            y_true_bs = all_y_true[idx]
+            y_pred_bs = all_y_pred[idx]
+            y_pred_binary_bs = all_y_pred_binary[idx]
 
-        # Resample indices with replacement
-        idx = resample(np.arange(len(all_y_true)), replace = True,random_state=seed+i)
-        y_true_bs = all_y_true[idx]
-        y_pred_bs = all_y_pred[idx]
-        y_pred_binary_bs = y_test_pred_binary[idx]
+            # Recompute the metrics with boostrap
+            # if the boostrap only extracted one class
+            if np.unique(y_true_bs).size < 2:
+                # metrics that require both classes → set to NaN
+                CI_metrics["AUC"].append(np.nan)
+                CI_metrics["FNR"].append(np.nan)
+                CI_metrics["NPV"].append(np.nan)
+            else:
+                # compute normally
+                CI_metrics["AUC"].append(roc_auc_score(y_true_bs, y_pred_bs))
+                fnr_value_bs, npv_value_bs = compute_fnr_npv(y_true_bs, y_pred_binary_bs)
+                CI_metrics["FNR"].append(fnr_value_bs)
+                CI_metrics["NPV"].append(npv_value_bs)
 
-        # Recompute the metrics with boostrap
-        # if the boostrap only extracted one class
-        if np.unique(y_true_bs).size < 2:
-            # metrics that require both classes → set to NaN
-            CI_metrics["AUC"].append(np.nan)
-            CI_metrics["FNR"].append(np.nan)
-            CI_metrics["NPV"].append(np.nan)
-        else:
-            # compute normally
-            CI_metrics["AUC"].append(roc_auc_score(y_true_bs, y_pred_bs))
-            fnr_value_bs, npv_value_bs = compute_fnr_npv(y_true_bs, y_pred_binary_bs)
-            CI_metrics["FNR"].append(fnr_value_bs)
-            CI_metrics["NPV"].append(npv_value_bs)
-
-        CI_metrics["Accuracy"].append(accuracy_score(y_true_bs, y_pred_binary_bs))
-        CI_metrics["Balanced Accuracy"].append(balanced_accuracy_score(y_true_bs, y_pred_binary_bs))
-        recall = recall_score(y_true_bs, y_pred_binary_bs, zero_division=0)
-        precision = precision_score(y_true_bs, y_pred_binary_bs, zero_division=0)
-        f1 = (2 * precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
-        CI_metrics["Sensitivity"].append(recall)
-        CI_metrics["Precision"].append(precision)
-        CI_metrics["F1-score"].append(f1)
-        CI_metrics["Math corr coeff (MCC)"].append(matthews_corrcoef(y_true_bs, y_pred_binary_bs))
+            CI_metrics["Accuracy"].append(accuracy_score(y_true_bs, y_pred_binary_bs))
+            CI_metrics["Balanced Accuracy"].append(balanced_accuracy_score(y_true_bs, y_pred_binary_bs))
+            recall = recall_score(y_true_bs, y_pred_binary_bs, zero_division=0)
+            precision = precision_score(y_true_bs, y_pred_binary_bs, zero_division=0)
+            f1 = (2 * precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
+            CI_metrics["Sensitivity"].append(recall)
+            CI_metrics["Precision"].append(precision)
+            CI_metrics["F1-score"].append(f1)
+            CI_metrics["Math corr coeff (MCC)"].append(matthews_corrcoef(y_true_bs, y_pred_binary_bs))
 
     # compute the 2.5 and 97.5 percentile of CI
-    ci_dict = {}
-    for metric,value in CI_metrics.items():
-        value = [v for v in value if not np.isnan(v)]
-        lower_CI, upper_CI = np.percentile(value, [2.5, 97.5])
-        ci_dict[metric] = (lower_CI, upper_CI)
 
-    if print_metrics:
+        for metric,value in CI_metrics.items():
+            value = [v for v in value if not np.isnan(v)]
+            lower_CI, upper_CI = np.percentile(value, [2.5, 97.5])
+            ci_dict[metric] = (lower_CI, upper_CI)
+
         print("\nModel Performance with 95% CI (bootstrap):")
         for metric, value in metrics_dict.items():
             ci_low, ci_high = ci_dict[metric]
