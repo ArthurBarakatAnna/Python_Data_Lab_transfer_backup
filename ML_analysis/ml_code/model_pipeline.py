@@ -10,7 +10,7 @@ from ML_models import *
 from sklearn.model_selection import train_test_split
 from sklearn.base import clone
 import numpy as np
-
+from feature_selection import feature_selection_method
 #from my_metrics import *
 
 def get_train_test_splits(X, y, split_param):
@@ -60,7 +60,7 @@ def get_cv_splits(X, y=None, cv_param=None,task = None):
     return list(cv.split(X, y))
 
 
-def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param,task="classification"):
+def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param,feat_select_param=None,task="classification"):
     """
     Perform Cross-Validation with cloned model and sorted index-safe aggregation.
 
@@ -87,6 +87,11 @@ def perform_cv(X, y, selected_model, best_params, preprocessing_param, cv_param,
         # Extract folds
         X_train, X_valid = X[train_idx], X[val_idx]
         y_train, y_valid = y[train_idx], y[val_idx]
+
+        # select feature on the train set
+        if feat_select_param is not None:
+            X_train, selected_idx, _, _ = feature_selection_method(X=X_train, y=y_train,feat_select_param=feat_select_param, feature_names=None)
+            X_valid = X_valid[:,selected_idx]
 
         # Preprocess
         X_train, y_train, X_valid, _ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid,task = task)

@@ -15,6 +15,8 @@ from preprocessing import preprocess_data
 from functools import partial
 from hyperopt import fmin, tpe, space_eval, Trials
 
+from feature_selection import feature_selection_method
+
 def get_shap_explainer(model, X_train, model_type="tree"):
     """
     Select the correct SHAP explainer based on model type.
@@ -43,7 +45,7 @@ def get_shap_explainer(model, X_train, model_type="tree"):
     #print(shap_values.values)  # Check if all values are ~0
     return explainer, shap_values
 
-def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,selected_optim_param):
+def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,selected_optim_param,feat_select_param= None):
     """ Function to optimize hyperparameters using LOO-CV """
 
 
@@ -53,6 +55,8 @@ def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,s
         X_train, X_valid = X[train_idx], X[valid_idx]
         y_train, y_valid = y[train_idx], y[valid_idx]
 
+        X_train, selected_idx,_, _ = feature_selection_method(X=X_train, y=y_train,feat_select_param=feat_select_param,feature_names=None)
+        X_valid = X_valid[:,selected_idx]
         X_train,y_train,X_valid,_ = preprocess_data(X_train, y_train, preprocessing_param, X_test=X_valid,task=task)
 
         if task == "classification":
@@ -90,7 +94,7 @@ def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,s
 
     return {"loss": float(loss), "status": STATUS_OK}
 
-def run_hyperopt_on_inner(X, y,inner_splits,space,task,selected_model,preprocessing_param,selected_optim_param,max_evals=50,trials=None,seed=42):
+def run_hyperopt_on_inner(X, y,inner_splits,space,task,selected_model,preprocessing_param,feat_select_param,selected_optim_param,max_evals=50,trials=None,seed=42):
     """
     run_hyperopt_on_inner
 
@@ -129,6 +133,7 @@ def run_hyperopt_on_inner(X, y,inner_splits,space,task,selected_model,preprocess
         task=task,
         selected_model=selected_model,
         preprocessing_param=preprocessing_param,
+        feat_select_param=feat_select_param,
         selected_optim_param=selected_optim_param
     )
 
