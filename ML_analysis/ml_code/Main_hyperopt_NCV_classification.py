@@ -33,7 +33,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP09_D5_HAT"
-selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
+selected_model = "SVM" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "B_ACC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -45,7 +45,7 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 42  # Reproducibility
+seed = 0  # Reproducibility
 save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
@@ -86,7 +86,7 @@ inner_cv_param = {
 
 # feature selection
 feat_select_param = {
-    "method": "MRMR", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf)
+    "method": "MRMR", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
     "nb_feat": nb_feat_max,
     "verbose": False,
     "seed": seed
@@ -297,9 +297,15 @@ best_params = all_best_params[best_param_fold_idx]
 X_original, _, feature_names, _ = feature_selection_method(X=X_original, y=y_original, feat_select_param=feat_select_param,feature_names=feature_names)
 if preprocessing_param["SMOTE"]["do_SMOTE"] == True:
     preprocessing_param["SMOTE"]["do_SMOTE"] = False
-X_final, y_final, X_test_prepro,_ = preprocess_data(X_original,y_original,preprocessing_param,task=task)
 if preprocessing_param["PCA"]["do_PCA"] == True:
+    # Plot the feature loadings on the PC
+    plot_pca_feature_matrix(X_original, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names,
+                            title=f" PC Loadings Heatmap On Nested CV Using {selected_model}", save_path=f"results/PC_loadings_heatmap_NCV_{save_name}.png", save_plot=save_plot)
     feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
+
+X_final, y_final, X_test_prepro,_ = preprocess_data(X_original,y_original,preprocessing_param,task=task)
+
+
 # Train and predict using the selected model
 model = train_model(selected_model, X_final, y_final, task="classification", model_params=best_params)
 
