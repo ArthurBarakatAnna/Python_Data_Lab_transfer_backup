@@ -17,7 +17,7 @@ import os
 import pandas as pd
 from sklearn.calibration import calibration_curve
 from utility import interpolate_colors
-
+from sklearn.metrics import brier_score_loss
 plt.rcParams.update({
     'font.family': 'Calibri',
     'font.size': 16,#16,           # Default font size for everything
@@ -1266,7 +1266,7 @@ def plot_metrics_boxplot(metric_dict, title="Outer Fold Metrics", save_path="res
 
 
 
-def plot_calibration_curve(y_true, y_pred_proba, n_bins=10, strategy='uniform',
+def plot_calibration_curve(y_true, y_pred_proba, n_bins=10, strategy='quantile',
                            title="Calibration Curve", save_path="results/calibration_curve.png",
                            save_plot=False, legend_label="Model"):
     """
@@ -1283,7 +1283,9 @@ def plot_calibration_curve(y_true, y_pred_proba, n_bins=10, strategy='uniform',
         legend_label (str): Label for the legend.
     """
     prob_true, prob_pred = calibration_curve(y_true, y_pred_proba, n_bins=n_bins, strategy=strategy)
-
+    # Calculate Brier score, 0 is good, 1 is bad, it represents both calibration and confidence of probabilistic predictions.
+    brier_score = brier_score_loss(y_true, y_pred_proba)
+    print(f"\n=== Brier Calibration score {brier_score:.3f} ===")
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.plot(prob_pred, prob_true, marker='o', linewidth=2, label=legend_label)
     ax.plot([0, 1], [0, 1], linestyle='--', color='gray', label='Perfectly Calibrated')

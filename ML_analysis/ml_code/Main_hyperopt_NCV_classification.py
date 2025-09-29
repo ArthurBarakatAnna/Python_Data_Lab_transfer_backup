@@ -33,7 +33,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP09_D5_HAT"
-selected_model = "SVM" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
+selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "B_ACC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
 # load the data
 filename = config.DATA_PATH[selected_dataset]
@@ -50,8 +50,8 @@ save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_PC = 15
 nb_feat_max = 15
+nb_PC = nb_feat_max
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
@@ -196,7 +196,7 @@ for train_idx, test_idx in outer_splits:
     # -- HYPEROPT sur les inner splits (préprocessing refitté dans hyperopt_train)
     trials = Trials()
     best_params = run_hyperopt_on_inner(X_train_outer, y_train_outer,inner_splits=inner_splits,space=space,task=task,selected_model=selected_model,
-        preprocessing_param=preprocessing_param,feat_select_param=feat_select_param,selected_optim_param=selected_optim_param,max_evals=max_evals,trials=trials,seed=seed)
+        preprocessing_param=preprocessing_param,feat_select_param=feat_select_param,feature_eng_param=feature_eng_param,selected_optim_param=selected_optim_param,max_evals=max_evals,trials=trials,seed=seed)
     outer_trials.append(trials)
     all_best_params.append(best_params)
     # Récup du seuil (si inclus dans l’espace), sinon fallback à 0.5
@@ -268,7 +268,7 @@ plot_outer_fold_predictions(X=X_original,y=y_original,outer_splits=outer_splits,
     preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0, 1],title=f"Prediction Distribution Nested CV Using ({selected_model})",
     save_path=f"results/ncv_outer_fold_prediction_distribution_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
-plot_calibration_curve(y_true=all_outer_true_conc,y_pred_proba=all_outer_pred_conc,n_bins=10,title=f"Calibration Curve Nested CV - {selected_model}",
+plot_calibration_curve(y_true=all_outer_true_conc,y_pred_proba=all_outer_pred_conc,n_bins=5,title=f"Calibration Curve Nested CV - {selected_model}",
                        save_path=f"results/calibration_curve_{save_name}.png",save_plot=save_plot,legend_label=selected_model)
 
 cm = confusion_matrix(all_outer_true_conc, all_outer_pred_binarized_conc)
@@ -295,9 +295,9 @@ best_param_fold_idx = int(np.argmax(outer_metrics["Balanced Accuracy"]))
 best_params = all_best_params[best_param_fold_idx]
 # retrain the model on the whole dataset for SHAP
 X_original, _, feature_names, _ = feature_selection_method(X=X_original, y=y_original, feat_select_param=feat_select_param,feature_names=feature_names)
-if preprocessing_param["SMOTE"]["do_SMOTE"] == True:
+if preprocessing_param["SMOTE"]["do_SMOTE"]:
     preprocessing_param["SMOTE"]["do_SMOTE"] = False
-if preprocessing_param["PCA"]["do_PCA"] == True:
+if preprocessing_param["PCA"]["do_PCA"]:
     # Plot the feature loadings on the PC
     plot_pca_feature_matrix(X_original, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names,
                             title=f" PC Loadings Heatmap On Nested CV Using {selected_model}", save_path=f"results/PC_loadings_heatmap_NCV_{save_name}.png", save_plot=save_plot)
@@ -310,7 +310,7 @@ X_final, y_final, X_test_prepro,_ = preprocess_data(X_original,y_original,prepro
 model = train_model(selected_model, X_final, y_final, task="classification", model_params=best_params)
 
 # Run SHAP on the final trained model, but skip SMOTE fake points
-if preprocessing_param["SMOTE"]["do_SMOTE"] == True:
+if preprocessing_param["SMOTE"]["do_SMOTE"]:
     preprocessing_param["SMOTE"]["do_SMOTE"] = False
 X_final_no_smote, _, _, _ = preprocess_data(X_original, y_original, preprocessing_param,task=task)
 feature_ranking = plot_shap_summary(model, X_final_no_smote, feat_names=feature_names, model_type=model_type,
