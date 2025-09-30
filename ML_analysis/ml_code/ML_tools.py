@@ -11,7 +11,7 @@ from model_pipeline import make_prediction
 import shap
 from hyperopt import  STATUS_OK
 from preprocessing import preprocess_data
-
+from feature_engineering import *
 from functools import partial
 from hyperopt import fmin, tpe, space_eval, Trials
 
@@ -55,12 +55,10 @@ def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,s
         X_train, X_valid = X[train_idx], X[valid_idx]
         y_train, y_valid = y[train_idx], y[valid_idx]
 
-        if feat_select_param is not None:
-            print('hehe')
-            #X_train, selected_idx,_, _ = feature_eng_method(X=X_train, y=y_train,feat_select_param=feat_select_param,feature_names=None)
-            #X_valid = X_valid[:,selected_idx]
+        if feature_eng_param["do_feat_ENG"]:
+            X_train, X_valid, _ = feature_engineering_method(X_train=X_train, y_train=y_train, X_valid=X_valid,feature_eng_param= feature_eng_param, feature_names=None)
 
-        if feat_select_param is not None:
+        if feat_select_param["method"] is not None:
             X_train, selected_idx,_, _ = feature_selection_method(X=X_train, y=y_train,feat_select_param=feat_select_param,feature_names=None)
             X_valid = X_valid[:,selected_idx]
 

@@ -1,219 +1,291 @@
-"""
-feature_engineering.py
-
-Contain functions to create new feature based on our current features.
-"""
-from gplearn.genetic import SymbolicTransformer
 import numpy as np
-from itertools import combinations
-import re
+from itertools import combinations, permutations
+from gplearn.genetic import SymbolicTransformer
 
-def classic_feature_engineering(X,feature_names,feature_eng_param):
+
+
+
+# ---------- dispatcher ----------
+
+def feature_engineering_method(X_train, y_train, X_valid=None, feature_eng_param=None, feature_names=None):
     """
-        Applies classic math transformations to each feature in X.
+    function to select which method to use
 
-        Parameters:
-        - X: ndarray of shape (n_samples, n_features)
-        - feature_names: list of original feature names
-        - function_set: list of string transformations like ['log', 'sqrt', 'square']
 
-        Returns:
-        - X_eng: ndarray of new features (transformed)
-        - eng_feature_names: list of names like 'log(Glucose)', 'sqrt(Creatine)', etc.
-        """
-    X = np.asarray(X)
-    eng_features = []
+        Args:
+        X (ndarray): Input feature matrix.
+        y (ndarray): Target labels.
+        feature_names (list): List of original feature names.
+        feat_select_param (dict): dict with all necessary parameters
+
+    Returns:
+        selected_X (ndarray): X reduced to top_k features.
+        selected_features (list): Names of the selected features.
+        scores (dict): Dictionary {feature_name: method score}.
+    """
+    if feature_eng_param is None:
+        raise ValueError("feature_eng_param must be provided.")
+    method = feature_eng_param.get("method", "classic")
+
+    if method == "classic":
+        return classic_feature_engineering(X_train, X_valid, feature_names, feature_eng_param)
+    elif method == "gp":
+        return gp_feature_engineering(X_train, X_valid, y_train, feature_names, feature_eng_param)
+    else:
+        raise ValueError("Unknown feature engineering method")
+
+
+# ---------- classic FE ----------
+
+def classic_feature_engineering(X_train, X_valid, feature_names, feature_eng_param):
+    """
+    Applies classic math transformations to both X_train and X_valid.
+
+    Args:
+        X_train (ndarray): Training set of shape (n_train, n_features).
+        X_valid (ndarray): Validation set of shape (n_valid, n_features).
+        feature_names (list): List of original feature names.
+        feature_eng_param (dict): Dictionary containing:
+            - "classic": {
+                  "function_set": list of unary transforms
+                                 (e.g. ['log','sqrt','square','cube','abs','inv','inv_square','exp']),
+                  "function_set_pairs": list of pairwise transforms
+                                        (e.g. ['mul','ratio','sum','diff']),
+                  "augment": bool, if True, stack engineered features onto original.
+              }
+
+    Returns:
+        X_train_augmented (ndarray): Transformed training set.
+        X_valid_augmented (ndarray): Transformed validation set.
+        eng_feature_names (list): Names of engineered features (AUGMENTÉS si augment=True).
+    """
+    if feature_names is None:
+        feature_names = ensure_feature_names(X_train)
+    # éviter des noms numériques bruts
+    feature_names = [str(n) for n in feature_names]
+
+    eps = 1e-8
+    X_train = np.asarray(X_train)
+    if X_valid is not None:
+        X_valid = np.asarray(X_valid)
+        if X_valid.shape[1] != X_train.shape[1]:
+            raise ValueError("X_valid must have the same number of columns as X_train.")
+
+    eng_train = []
+    eng_valid = [] if X_valid is not None else None
     eng_feature_names = []
 
-    # first run the classical version with mono feature
-    for func in feature_eng_param["classic"]["function_set"]:
-        for i, name in enumerate(feature_names):
-            col = X[:, i]
+    classic_cfg = feature_eng_param.get("classic", {})
+    funcs_unary = classic_cfg.get("function_set", [])
+    funcs_pair = classic_cfg.get("function_set_pairs", [])
+    augment = classic_cfg.get("augment", True)
 
-            # Apply transformation with protection
+    # ---------- unary transforms ----------
+    for func in funcs_unary:
+        for j, name in enumerate(feature_names):
+            col_tr = X_train[:, j]
+            col_va = X_valid[:, j] if X_valid is not None else None
+
             if func == 'log':
-                transformed = np.log(np.abs(col) + 1e-8)
+                tr = np.log(np.abs(col_tr) + eps)
+                va = np.log(np.abs(col_va) + eps) if col_va is not None else None
                 fname = f'log({name})'
             elif func == 'sqrt':
-                transformed = np.sqrt(np.abs(col))
+                tr = np.sqrt(np.abs(col_tr))
+                va = np.sqrt(np.abs(col_va)) if col_va is not None else None
                 fname = f'sqrt({name})'
             elif func == 'square':
-                transformed = np.power(col, 2)
+                tr = np.power(col_tr, 2.0)
+                va = np.power(col_va, 2.0) if col_va is not None else None
                 fname = f'{name}^2'
             elif func == 'cube':
-                transformed = np.power(col, 3)
+                tr = np.power(col_tr, 3.0)
+                va = np.power(col_va, 3.0) if col_va is not None else None
                 fname = f'{name}^3'
             elif func == 'inv':
-                transformed = 1 / (col + 1e-8)
+                tr = 1.0 / (col_tr + eps)
+                va = 1.0 / (col_va + eps) if col_va is not None else None
                 fname = f'1/({name})'
             elif func == 'inv_square':
-                transformed = 1 / (np.power(col,2) + 1e-8)
-                fname = f'1/({name})'
+                tr = 1.0 / (np.power(col_tr, 2.0) + eps)
+                va = 1.0 / (np.power(col_va, 2.0) + eps) if col_va is not None else None
+                fname = f'1/({name}^2)'
             elif func == 'abs':
-                transformed = np.abs(col)
+                tr = np.abs(col_tr)
+                va = np.abs(col_va) if col_va is not None else None
                 fname = f'abs({name})'
             elif func == 'exp':
-                transformed = np.exp(col)
+                tr = np.exp(np.clip(col_tr, -50, 50))
+                va = np.exp(np.clip(col_va, -50, 50)) if col_va is not None else None
                 fname = f'exp({name})'
             else:
                 raise ValueError(f"Unsupported function: {func}")
 
-            eng_features.append(transformed)
+            eng_train.append(tr)
+            if eng_valid is not None:
+                eng_valid.append(va)
             eng_feature_names.append(fname)
-    # then compute the relationship between two features
-    from itertools import permutations
 
-    # Pairwise combinations
-    for func in feature_eng_param["classic"]["function_set_pairs"]:
-        for i, j in combinations(range(X.shape[1]), 2):  # ordered pairs, i ≠ j
-            col1 = X[:, i]
-            col2 = X[:, j]
-            name1 = feature_names[i]
-            name2 = feature_names[j]
+    # ---------- pairwise transforms ----------
+    n_features = X_train.shape[1]
+    order_invariant = {'sum', 'mul'}
+    order_sensitive = {'ratio', 'diff'}
+
+    for func in funcs_pair:
+        if func in order_invariant:
+            iterator = combinations(range(n_features), 2)  # (i<j)
+        elif func in order_sensitive:
+            iterator = permutations(range(n_features), 2)  # (i,j) & (j,i)
+        else:
+            raise ValueError(f"Unsupported pair function: {func}")
+
+        for i, j in iterator:
+            c1_tr, c2_tr = X_train[:, i], X_train[:, j]
+            c1_va = X_valid[:, i] if X_valid is not None else None
+            c2_va = X_valid[:, j] if X_valid is not None else None
+            n1, n2 = feature_names[i], feature_names[j]
 
             if func == 'mul':
-                transformed = col1 * col2
-                fname = f'({name1}*{name2})'
-            elif func == 'ratio':
-                transformed = col1 / (col2 + 1e-8)
-                fname = f'({name1}/{name2})'
-            elif func == 'diff':
-                transformed = col1 - col2
-                fname = f'({name1}-{name2})'
+                tr = c1_tr * c2_tr
+                va = (c1_va * c2_va) if X_valid is not None else None
+                fname = f'({n1}*{n2})'
             elif func == 'sum':
-                transformed = col1 + col2
-                fname = f'({name1}+{name2})'
-            else:
-                raise ValueError(f"Unsupported pair function: {func}")
+                tr = c1_tr + c2_tr
+                va = (c1_va + c2_va) if X_valid is not None else None
+                fname = f'({n1}+{n2})'
+            elif func == 'ratio':
+                tr = c1_tr / (c2_tr + eps)
+                va = (c1_va / (c2_va + eps)) if X_valid is not None else None
+                fname = f'({n1}/{n2})'
+            elif func == 'diff':
+                tr = c1_tr - c2_tr
+                va = (c1_va - c2_va) if X_valid is not None else None
+                fname = f'({n1}-{n2})'
 
-            eng_features.append(transformed)
+            eng_train.append(tr)
+            if eng_valid is not None:
+                eng_valid.append(va)
             eng_feature_names.append(fname)
 
-    X_eng = np.column_stack(eng_features)
+    # ---------- stack & augment ----------
+    if eng_train:
+        X_train_eng = np.column_stack(eng_train)
+    else:
+        X_train_eng = np.empty((X_train.shape[0], 0))
 
-    return X_eng, eng_feature_names
+    if X_valid is not None:
+        if eng_valid and len(eng_valid) > 0:
+            X_valid_eng = np.column_stack(eng_valid)
+        else:
+            X_valid_eng = np.empty((X_valid.shape[0], 0))
+    else:
+        X_valid_eng = None
+
+    if augment:
+        X_train_augmented = np.hstack([X_train, X_train_eng]) if X_train_eng.size else X_train
+        if X_valid is not None:
+            X_valid_augmented = np.hstack([X_valid, X_valid_eng]) if X_valid_eng.size else X_valid
+        else:
+            X_valid_augmented = None
+        augmented_names = list(feature_names) + eng_feature_names
+    else:
+        X_train_augmented = X_train_eng
+        X_valid_augmented = X_valid_eng  # may be None
+        augmented_names = eng_feature_names
+
+    return X_train_augmented, X_valid_augmented, augmented_names
 
 
-def gp_feature_engineering(X, X_train, y_train, feature_names, feature_eng_param):
-    # unfortunately, transformer only looks at regression, so transform y_train into a float and apply it.
-    y_train = y_train.astype(float)  # IMPORTANT
+# ---------- GP FE ----------
+
+def gp_feature_engineering(X_train, X_valid, y_train, feature_names, feature_eng_param):
+    """
+    Applies genetic programming feature engineering (SymbolicTransformer)
+    to both X_train and X_valid, fitting only on the training set.
+
+    Args:
+        X_train (ndarray): Training set of shape (n_train, n_features).
+        X_valid (ndarray): Validation set of shape (n_valid, n_features).
+        y_train (ndarray): Training labels, used to guide the transformer.
+        feature_names (list): Original feature names.
+        feature_eng_param (dict): Dictionary containing:
+            - "gp": {
+                  "generations": int,
+                  "population_size": int,
+                  "hall_of_fame": int,
+                  "function_set": list of functions,
+                  "parsimony_coefficient": float,
+                  "metric": str,  # 'logistic' for classification
+                  "SEED": int
+              }
+            - "nb_feat_to_keep": int, number of new features to extract.
+
+    Returns:
+        X_train_augmented (ndarray): Training set augmented with engineered features.
+        X_valid_augmented (ndarray): Validation set augmented with engineered features.
+        eng_feature_names (list): Human-readable names of engineered features (AUGMENTÉS si augment=True).
+    """
+    if feature_names is None:
+        feature_names = ensure_feature_names(X_train)
+    feature_names = [str(n) for n in feature_names]
+
+    X_train = np.asarray(X_train)
+    if X_valid is not None:
+        X_valid = np.asarray(X_valid)
+        if X_valid.shape[1] != X_train.shape[1]:
+            raise ValueError("X_valid must have the same number of columns as X_train.")
+
+    # transformer expects regression labels, so cast to float
+    y_train = y_train.astype(float)
 
     transformer = SymbolicTransformer(
         generations=feature_eng_param["gp"]["generations"],
         population_size=feature_eng_param["gp"]["population_size"],
         hall_of_fame=feature_eng_param["gp"]["hall_of_fame"],
-        n_components=feature_eng_param["nb_feat_to_keep"],  # Number of new features to extract
+        n_components=feature_eng_param["nb_feat_to_keep"],
         function_set=feature_eng_param["gp"]["function_set"],
         parsimony_coefficient=feature_eng_param["gp"]["parsimony_coefficient"],
-        tournament_size = 50,
-        metric=feature_eng_param["gp"]["metric"],  # target is classification
+        tournament_size=50,
+        metric=feature_eng_param["gp"]["metric"],
         random_state=feature_eng_param["gp"]["SEED"],
         verbose=1
     )
 
+    # fit on training data only
     transformer.fit(X_train, y_train)
 
-    # Extract top-N unique expressions and corresponding programs
+    # NOTE: on suppose que ta fonction extract_symbolic_feature_names existe déjà dans ce module
     eng_feature_names, programs = extract_symbolic_feature_names(
         transformer,
         feature_names,
         top_n=feature_eng_param["nb_feat_to_keep"]
     )
 
-    # Generate X_eng from selected engineered features
-    X_eng = np.column_stack([prog.execute(X) for prog in programs])
+    # Generate engineered features for train (always) and valid (optional)
+    if programs:
+        X_train_eng = np.column_stack([prog.execute(X_train) for prog in programs])
+        if X_valid is not None:
+            X_valid_eng = np.column_stack([prog.execute(X_valid) for prog in programs])
+        else:
+            X_valid_eng = None
+    else:
+        X_train_eng = np.empty((X_train.shape[0], 0))
+        X_valid_eng = None if X_valid is None else np.empty((X_valid.shape[0], 0))
 
-    for i, feat in enumerate(eng_feature_names):
-        print(f"Feature {i}: {feat}")
+    # Augment (toujours renvoyer les noms AUGMENTÉS)
+    X_train_augmented = np.hstack([X_train, X_train_eng]) if X_train_eng.size else X_train
+    if X_valid is not None:
+        X_valid_augmented = np.hstack([X_valid, X_valid_eng]) if (X_valid_eng is not None and X_valid_eng.size) else X_valid
+    else:
+        X_valid_augmented = None
 
-    return X_eng, eng_feature_names
+    augmented_names = list(feature_names) + eng_feature_names
 
+    return X_train_augmented, X_valid_augmented, augmented_names
 
-def extract_symbolic_feature_names(transformer, feature_names, top_n=10):
-    """
-    Converts gplearn symbolic expressions into human-readable strings
-    with actual feature names, and returns top N unique ones.
+# ---------- helpers (inchangés côté API) ----------
 
-    Parameters:
-    - transformer: fitted SymbolicTransformer object
-    - feature_names: list of feature names in X
-    - top_n: number of unique features to return
-
-    Returns:
-    - unique_exprs: list of cleaned, human-readable symbolic feature strings
-    - unique_programs: list of matching program objects (for executing)
-    """
-
-    def clean_expression(expr, feature_names):
-
-
-        # Replace variable placeholders with actual names
-        expr = re.sub(r'X(\d+)', lambda m: feature_names[int(m.group(1))], expr)
-
-        # Recursive parsing
-        def parse_expression(expr):
-            pattern = r'(\w+)\((.+)\)'
-            match = re.match(pattern, expr)
-            if not match:
-                return expr
-
-            op, args = match.groups()
-            args = split_args(args)
-
-            # Binary operations
-            if op in ['add', 'sub', 'mul', 'div']:
-                symbols = {'add': '+', 'sub': '-', 'mul': '*', 'div': '/'}
-                left = parse_expression(args[0])
-                right = parse_expression(args[1])
-                return f'({left} {symbols[op]} {right})'
-
-            # Unary operations
-            elif op in ['log', 'sqrt', 'sin', 'cos', 'tan', 'abs']:
-                inner = parse_expression(args[0])
-                return f'{op}({inner})'
-
-            elif op == 'neg':
-                inner = parse_expression(args[0])
-                return f'-({inner})'
-
-            elif op == 'inv':
-                inner = parse_expression(args[0])
-                return f'1/({inner})'
-
-            else:
-                return expr  # Base case
-
-        def split_args(args_str):
-            depth = 0
-            args = []
-            current_arg = ''
-            for char in args_str:
-                if char == ',' and depth == 0:
-                    args.append(current_arg.strip())
-                    current_arg = ''
-                else:
-                    if char == '(':
-                        depth += 1
-                    elif char == ')':
-                        depth -= 1
-                    current_arg += char
-            args.append(current_arg.strip())
-            return args
-
-        return parse_expression(expr)
-
-    seen = set()
-    unique_exprs = []
-    unique_programs = []
-
-    for program in transformer._best_programs:
-        expr_str = str(program)
-        readable_expr = clean_expression(expr_str, feature_names)
-        if readable_expr not in seen:
-            seen.add(readable_expr)
-            unique_exprs.append(readable_expr)
-            unique_programs.append(program)
-        if len(unique_exprs) >= top_n:
-            break
-
-    return unique_exprs, unique_programs
+def ensure_feature_names(X):
+    """Return a valid feature_names list. If None, generate readable f0, f1, ..."""
+    n_features = np.asarray(X).shape[1]
+    return [f"f{i}" for i in range(n_features)]

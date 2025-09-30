@@ -162,8 +162,16 @@ def apply_pymrmr_selection(X, y, feature_names=None, top_k=10, method="MIQ", ver
 
     # Prepare DataFrame with features and target
     df = pd.DataFrame(X, columns=feature_names)
-    df.insert(0, "label", y)  # Required by pymrmr: label must be the first column
 
+
+    # ensure features don't have crazy values
+    # Compute mean/std (ddof=0 like sklearn); protect against std == 0 or NaN
+    means = df.mean(axis=0)
+    stds = df.std(axis=0, ddof=0).replace(0, 1.0).fillna(1.0)
+    # Z-score features
+    df = (df - means) / stds
+
+    df.insert(0, "label", y)  # Required by pymrmr: label must be the first column
     # Run mRMR
     with suppress_stdout_stderr():
         selected_feature_names = pymrmr.mRMR(df, method, top_k)

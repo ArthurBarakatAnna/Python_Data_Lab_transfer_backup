@@ -47,7 +47,7 @@ print(f"Starting fold processing at {time.time()}")
 # Set parameters
 seed = 0  # Reproducibility
 save_plot = False
-max_evals = 100 # number of evaluation round in hyperopt
+max_evals = 20 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
 nb_feat_max = 15
@@ -59,13 +59,13 @@ nb_datapoints = X_original.shape[0]
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors":4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": True,
+    "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
         "n_components": 1,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
@@ -93,10 +93,10 @@ feat_select_param = {
 }
 # creating new features from existing data
 feature_eng_param = {
-    "do_feat_ENG": False,  # clearer name than do_feature_eng
-    "nb_feat_to_keep": 100,  # how many engineered features to keep globally
+    "do_feat_ENG": True,  # clearer name than do_feature_eng
+    "nb_feat_to_keep": 100,# how many engineered features to keep globally
+    "method": "classic", # can be classic, gp, or none
     "gp": {
-        "do_GP": False,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
         "generations": 20,
         "population_size": 10000,
@@ -106,9 +106,8 @@ feature_eng_param = {
         "SEED": seed,
     },
     "classic": {
-        "do_CLASSIC": True,
         "function_set": ['sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'],# can be 'sqrt', 'log','exp','square','cube', 'abs', 'inv','inv_square'
-        "function_set_pairs": ['mul','ratio','sum','diff']# can be 'mul','ratio','sum','diff'
+        "function_set_pairs": []# can be 'mul','ratio','sum','diff'
         }
 }
 
@@ -151,17 +150,6 @@ elif selected_dataset == "ML_test_cla":
 # %% Perform feature selection
 
 corr,sorted_idx = computed_biserial_correlation(X_original,y_original,feature_names)
-
-
-#X_original, feature_names, scores = feature_selection_method(X=X_original,y=y_original,feature_names=feature_names,feat_select_param=feat_select_param)
-
-
-"""
-#KEEP ONLY N FEATURES, order them first
-X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
-# then keep only the first nb_feat_max
-X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
-"""
 # %% HYPEROPT SEARCH SPACE
 # (fourni par ML_models.get_hyperopt_space pour le modèle choisi)
 space = get_hyperopt_space(selected_model, task=task)
@@ -213,9 +201,13 @@ for train_idx, test_idx in outer_splits:
     for key, value in metric_dict.items():
         inner_metrics[key].append(value)
 
-    # selected features
-    X_train_outer, selected_idx,_, _ = feature_selection_method(X=X_train_outer, y=y_train_outer,feat_select_param=feat_select_param,feature_names=None)
-    X_test_outer = X_test_outer[:,selected_idx]
+    if feature_eng_param["do_feat_ENG"]:
+        X_train_outer, X_test_outer, _ = feature_engineering_method(X_train=X_train_outer, y_train=y_train_outer, X_valid=X_test_outer,
+                                                         feature_eng_param=feature_eng_param, feature_names=None)
+    if feat_select_param["method"] is not None:
+        X_train_outer, selected_idx, _, _ = feature_selection_method(X=X_train_outer, y=y_train_outer,feat_select_param=feat_select_param,feature_names=None)
+        X_test_outer = X_test_outer[:, selected_idx]
+
 
     # -- REFIT sur tout le train outer avec best_params
     Xtr_fit, ytr_fit, Xte_fit, _ = preprocess_data(
@@ -293,8 +285,20 @@ for key,value in inner_metrics.items():
 # %% TRAIN PRODUCTION MODEL AND COMPUTE SHAP PLOTS
 best_param_fold_idx = int(np.argmax(outer_metrics["Balanced Accuracy"]))
 best_params = all_best_params[best_param_fold_idx]
+
 # retrain the model on the whole dataset for SHAP
-X_original, _, feature_names, _ = feature_selection_method(X=X_original, y=y_original, feat_select_param=feat_select_param,feature_names=feature_names)
+if feature_eng_param["do_feat_ENG"]:
+    X_original, _, feature_names = feature_engineering_method(X_train=X_original, y_train=y_original,
+                                                                X_valid=None, # we have no x_valid here, so give x_original and ignore result
+                                                                feature_eng_param=feature_eng_param, feature_names=feature_names)
+
+
+if feat_select_param["method"] is not None:
+    X_original, _, feature_names, _ = feature_selection_method(X=X_original, y=y_original,
+                                                                 feat_select_param=feat_select_param,
+                                                                 feature_names=feature_names)
+
+
 if preprocessing_param["SMOTE"]["do_SMOTE"]:
     preprocessing_param["SMOTE"]["do_SMOTE"] = False
 if preprocessing_param["PCA"]["do_PCA"]:
