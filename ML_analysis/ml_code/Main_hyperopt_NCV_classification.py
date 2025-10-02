@@ -45,7 +45,7 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 0  # Reproducibility
+seed = 42  # Reproducibility
 save_plot = False
 max_evals = 20 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
@@ -59,14 +59,14 @@ nb_datapoints = X_original.shape[0]
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
               "smote_k_neighbors":4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": False,
+    "PCA" : {"do_PCA": True,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 1,
+        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 3,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -86,14 +86,14 @@ inner_cv_param = {
 
 # feature selection
 feat_select_param = {
-    "method": "MRMR", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
+    "method": "MI", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
     "nb_feat": nb_feat_max,
     "verbose": False,
     "seed": seed
 }
 # creating new features from existing data
 feature_eng_param = {
-    "do_feat_ENG": True,  # clearer name than do_feature_eng
+    "do_feat_ENG":False,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 100,# how many engineered features to keep globally
     "method": "classic", # can be classic, gp, or none
     "gp": {
@@ -142,7 +142,7 @@ elif selected_dataset == "BIO03_EXP08_FE":
     label_name = ["Early Blasto", "Fully Exp Blasto"]
 elif selected_dataset == "BIO03_EXP08_H":
     label_name = ["Not hatched", "Hatched"]
-elif selected_dataset == "BIO03_EXP09_D5_HA" or selected_dataset == "BIO03_EXP09_D5_HAT":
+elif selected_dataset == "BIO03_EXP09_D5_HA" or selected_dataset == "BIO03_EXP09_D5_HAT" or selected_dataset == "BIO03_EXP09_D5_DAT":
     label_name = ["Not EXPBL/HA", "EXPBL/HA"]
 elif selected_dataset == "ML_test_cla":
     label_name = ["Class0", "Class1"]
@@ -253,7 +253,7 @@ all_outer_pred_binarized_conc = np.concatenate(all_outer_pred_binarized)
 # %% PLOT figures
 save_name = generate_save_name(selected_dataset,task=task)
 
-plot_metrics_boxplot(outer_metrics, save_path=f"results/ncv_outer_fold_prediction_distribution_{save_name}.png",save_plot=save_plot)
+plot_metrics_boxplot(outer_metrics, save_path=f"results/ncv_outer_fold_metrics_{save_name}.png",save_plot=save_plot)
 
 mean_auc = plot_mean_roc_curve(list_y_true=all_outer_true,list_y_pred=all_outer_pred,save_path=f"results/roc_curve_test_{save_name}.png",save_plot=save_plot)
 plot_outer_fold_predictions(X=X_original,y=y_original,outer_splits=outer_splits,outer_true_labels=all_outer_true,outer_predictions=all_outer_pred,
@@ -326,6 +326,16 @@ top_feature_indices = [feature_names.index(feat) for feat in top_features]
 plot_outer_fold_predictions(X=X_original,y=y_original,outer_splits=outer_splits,outer_true_labels=all_outer_true,outer_predictions=all_outer_pred,
     preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=top_feature_indices,title=f"Prediction Distribution Nested CV Using ({selected_model})",
     save_path=f"results/ncv_outer_fold_prediction_distribution_top_feat_{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+# %% SAVE CODE SNAPSHOT
+# ---- Save snapshot of this script ----
+if save_plot:
+    snapshot_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ML_script_snapshot"))
+    os.makedirs(snapshot_dir, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
+    snapshot_name = f"NCV_{selected_dataset}_{selected_model}_{selected_optim_param}_{timestamp}.py"
+    snapshot_path = os.path.join(snapshot_dir, snapshot_name)
+    shutil.copy(__file__, snapshot_path)
+    print(f"Script saved to: {snapshot_path}")
 # %% TIME BEFORE PLOT CLOSE
 # Keep plots open for a time in seconds
 plt.pause(180)

@@ -315,6 +315,14 @@ def plot_outer_fold_predictions(X, y, outer_splits, outer_predictions, outer_tru
     ]
     ax.legend(handles=legend_handles, loc="upper right", frameon=True)
 
+    # Create directory if not exists
+    base_dir = "../results"
+    sub_dir = "Classification_plots"
+    plot_save_dir = os.path.join(base_dir, sub_dir)
+
+    # Modify the save path
+    file_name = os.path.basename(save_path)
+    save_path = os.path.join(plot_save_dir, file_name)
     # Save
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     plt.grid(True, linestyle='dotted', linewidth=0.5, color='gray', alpha=0.7)
