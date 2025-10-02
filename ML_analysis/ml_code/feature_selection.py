@@ -83,10 +83,8 @@ def select_features_mutual_info(X, y, feature_names, top_k=10, discrete_features
         for i in selected_idx:
             print(f"{feature_names[i]:<30} -> MI: {mi_scores[i]:.4f}")
 
-    # Return scores as dict for plotting if needed
-    scores = {feature_names[i]: mi_scores[i] for i in range(len(feature_names))}
 
-    return selected_X,selected_idx, selected_features, scores
+    return selected_X,selected_idx, selected_features, mi_scores
 
 
 
