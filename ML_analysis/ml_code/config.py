@@ -19,6 +19,8 @@ DATA_PATH = {
             "BIO03_EXP09_D5_HA": os.path.join(DATA_DIR, "BIO03_EXP09_D5_EXPBL_HA_clean_data.xlsx"), #dataset between arrested/EB or EXPBL/HA
             "BIO03_EXP09_D5_HAT": os.path.join(DATA_DIR, "BIO03_EXP09_D5_EXPL_BL_HA_trustable_data.xlsx"),# removed the too noisy features
             "BIO03_EXP09_D5_DAT": os.path.join(DATA_DIR, "BIO03_EXP09_D5_DEAD_ALIVE_trustable_data.xlsx"),# predict if dead or alive
+            "BIO03_EXP09_D5_EB_HT": os.path.join(DATA_DIR,"BIO03_EXP09_D5_EB_H_clean_data.xlsx"),
+            "BIO03_EXP09_D3_EB_H_D5L": os.path.join(DATA_DIR, "BIO03_EXP09_D3_EB_H_D5_label_clean_data.xlsx"),
             "BIO03_EXP08_FE": os.path.join(DATA_DIR, "BIO03_EXP08_FE_clean_data.xlsx"),
             "BIO03_EXP08_H": os.path.join(DATA_DIR, "BIO03_EXP08_H_clean_data.xlsx"),
             "BIO03_EXP08_GS": os.path.join(DATA_DIR, "BIO03_EXP08_GS_clean_data.xlsx"),
