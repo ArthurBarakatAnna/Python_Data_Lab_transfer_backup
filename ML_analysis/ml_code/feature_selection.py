@@ -43,6 +43,9 @@ def feature_selection_method(X,y,feat_select_param,feature_names=None):
         selected_X, selected_idx,feature_names, scores = apply_relief_variant(X=X, y=y, feature_names=feature_names, method="multisurf", top_k=feat_select_param["nb_feat"],verbose=feat_select_param["verbose"])
     elif feat_select_param["method"] == "MRMR":
         selected_X, selected_idx,feature_names, scores = apply_pymrmr_selection(X=X, y=y, feature_names=feature_names, top_k=feat_select_param["nb_feat"], method="MIQ", verbose=feat_select_param["verbose"])
+    elif feat_select_param["method"] == "none":
+        selected_X = X; selected_idx = None; feature_names = feature_names; scores = None
+        #do nothing
     else:
         raise ValueError(f"Unknown method: {feat_select_param['method']}.")
     return selected_X, selected_idx,feature_names, scores

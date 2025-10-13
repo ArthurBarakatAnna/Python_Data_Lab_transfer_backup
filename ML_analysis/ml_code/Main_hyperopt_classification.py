@@ -29,7 +29,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO03_EXP09_D5_HAT"
+selected_dataset = "BIO03_EXP09_D5_EB_HT"
 selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "B_ACC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
 # load the data
@@ -41,13 +41,13 @@ print(f"Starting fold processing at {time.time()}")
 
 # %% SETUP PARAMETERS
 # Set parameters
-seed = 42  # Reproducibility
+seed = 0  # Reproducibility
 save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_PC = 10
 nb_feat_max = 15
+nb_PC = nb_feat_max
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
@@ -69,11 +69,17 @@ preprocessing_param = {
 }
 
 
-
+feat_select_param = {
+    "method": "MSURF", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
+    "nb_feat": nb_feat_max,
+    "verbose": False,
+    "seed": seed
+}
 # creating new features from existing data
 feature_eng_param = {
     "do_feat_ENG": False,  # clearer name than do_feature_eng
     "nb_feat_to_keep": 100,  # how many engineered features to keep globally
+    "method": "classic", # can be classic, gp, or none
     "gp": {
         "do_GP": False,
         "function_set": ['add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv'], # can be 'add', 'sub', 'mul', 'div', 'sqrt', 'log', 'abs', 'neg', 'inv','sin', 'cos', 'tan', 'max', 'min'
@@ -120,7 +126,7 @@ elif selected_dataset == "EXP06_07" :
     label_name = ["Immature", "Mature"]
 elif selected_dataset == "BIO03_EXP08_FE":
     label_name = ["Early Blasto", "Fully Exp Blasto"]
-elif selected_dataset == "BIO03_EXP08_H":
+elif selected_dataset == "BIO03_EXP08_H" or selected_dataset == "BIO03_EXP09_D5_EB_HT":
     label_name = ["Not hatched", "Hatched"]
 elif selected_dataset == "BIO03_EXP09_D5_HA" or selected_dataset == "BIO03_EXP09_D5_HAT":
     label_name = ["Not EXPBL/HA", "EXPBL/HA"]
@@ -244,7 +250,7 @@ if preprocessing_param["OPLS"]["do_OPLS"] is True:
     _, _, _, preprocessing_param = preprocess_data(X_train_val, y_train_val, X_test=X_test, preprocessing_param=preprocessing_param,task=task)
 
 # %% check feature-label relationship and how distinguishable classes are
-corr,sorted_idx = computed_biserial_correlation(X_original,y_original,feature_names)
+corr,_ = computed_biserial_correlation(X_original,y_original,feature_names)
 _,y_train_val,_,preprocessing_param= preprocess_data(X_train_val,y_train_val,X_test = X_test, preprocessing_param=preprocessing_param,task=task)
 #print(np.std(x_original_pre, axis=0),np.std(X_original, axis=0),np.std(y_original),np.std(y_original_pre))
 #computed_biserial_correlation(x_original_pre,y_original_pre,feature_names)
@@ -275,9 +281,9 @@ else:
     plot_PCA(X_original,y_original,label_name=label_name,save_path=f"results/PCA_first_two_PC_full_data_{save_name}.png", save_plot=save_plot)
     plot_TSNE(X_original,y_original,label_name=label_name,seed=seed,save_path=f"results/t-sne_data_{save_name}.png", save_plot=save_plot)
 #KEEP ONLY N FEATURES, order them first
-X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
+#X_original = X_original[:, sorted_idx];feature_names = [feature_names[i] for i in sorted_idx]
 # then keep only the first nb_feat_max
-X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
+#X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
 
 # now that you have less feature, check the autocorrelation matrix
 plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
@@ -305,13 +311,18 @@ splits = get_cv_splits(X=X_train_val,y=y_train_val, cv_param=split_cv_param,task
 # %% RUN HYPEROPT
 trials = Trials()
 best_params = fmin(fn=partial(hyperopt_train, X=X_train_val, y=y_train_val,splits=splits,task=task,selected_model=selected_model,
-                              preprocessing_param=preprocessing_param, selected_optim_param = selected_optim_param), space=models[selected_model]["hyperopt_space"],
+                              preprocessing_param=preprocessing_param, selected_optim_param = selected_optim_param,
+                              feat_select_param=feat_select_param, feature_eng_param=feature_eng_param), space=models[selected_model]["hyperopt_space"],
                               algo=tpe.suggest, max_evals=max_evals,trials=trials,rstate=np.random.default_rng(seed))
 # Extract best kernel as best_params has indexes for hp.choice lists
 best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
 # this line is to remove/add if you remove threshold from hyperparam selection
 #best_params["threshold"] = 0.3
+# %% FEATURE SELECTION
+# select features
+X_train_val, selected_idx,feature_names, _ = feature_selection_method(X_train_val,y_train_val,feat_select_param,feature_names=feature_names)
+X_test = X_test[:,selected_idx]
 # %% MODEL TRAINING WITH CV
 y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param,task=task)
 
