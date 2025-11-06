@@ -30,8 +30,8 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
 selected_dataset = "BIO03_EXP08_ORTHO"
-selected_model = "SVM" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
-selected_optim_param = "B_ACC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
+selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
+selected_optim_param = "MCC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -55,14 +55,14 @@ nb_datapoints = X_original.shape[0]
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : False,
               "smote_k_neighbors":4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": False,
+    "PCA" : {"do_PCA": True,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
         "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 1,
+        "n_components": 3,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -70,7 +70,7 @@ preprocessing_param = {
 
 
 feat_select_param = {
-    "method": "MRMR", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
+    "method": "MI", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
     "nb_feat": nb_feat_max,
     "verbose": False,
     "seed": seed
@@ -124,13 +124,12 @@ elif selected_dataset == "BIO03" or selected_dataset == "BIO03_EXP07_D8" or sele
     label_name = ["Arrested", "Developped"]
 elif selected_dataset == "EXP06_07" :
     label_name = ["Immature", "Mature"]
-elif selected_dataset == "BIO03_EXP08_FE":
-    label_name = ["Early Blasto", "Fully Exp Blasto"]
 elif selected_dataset == "BIO03_EXP08_H" or selected_dataset == "BIO03_EXP09_D5_EB_HT":
     label_name = ["Not hatched", "Hatched"]
 elif selected_dataset == "BIO03_EXP09_D5_HA" or selected_dataset == "BIO03_EXP09_D5_HAT"or selected_dataset == "BIO03_EXP08_ORTHO":
     label_name = ["Not EXPBL/HA", "EXPBL/HA"]
-
+elif selected_dataset == "BIO03_EXP08_FE"or selected_dataset == "BIO03_EXP08_ORTHO":
+    label_name = ["Not Implantable", "Implantable"]
 elif selected_dataset == "ML_test_cla":
     label_name = ["Class0", "Class1"]
 else:
@@ -289,7 +288,7 @@ else:
 #X_original = X_original[:,:nb_feat_max];feature_names = feature_names[:nb_feat_max]
 
 # now that you have less feature, check the autocorrelation matrix
-plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
+#plot_feature_autocorr_matrix(X_original, feature_names=feature_names,save_path=f"results/Autocorr_matrix_data_{save_name}.png", save_plot=save_plot)
 
 # %%
 # Now that we have the full original dataset with potential data augmentation, we have to redo the CV design
@@ -348,11 +347,12 @@ if preprocessing_param["PCA"]["do_PCA"] == True:
     plot_pca_feature_matrix(X_train_val, n_components=preprocessing_param["PCA"]["nb_PC"], feature_names=feature_names,
                             title=f" PC Loadings Heatmap On Train+Validation Set Using {selected_model}",
                             save_path=f"results/PC_loadings_heatmap{save_name}.png", save_plot=save_plot)
-    feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
+    #feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
+
 
 # display how every point was plotted as the test set,
-plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution On Train Validation Set Using ({selected_model})",
-                             save_path=f"results/prediction_distribution_train_val_set{save_name}.png",save_plot=save_plot,legend_labels=label_name)
+#plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,preprocessing_param=preprocessing_param,feature_names=feature_names,feat_to_plot=[0,1],title=f"Prediction Distribution On Train Validation Set Using ({selected_model})",
+#                             save_path=f"results/prediction_distribution_train_val_set{save_name}.png",save_plot=save_plot,legend_labels=label_name)
 
 
 
@@ -363,7 +363,8 @@ plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve On T
 # %% FEATURE SELECTION
 X_train_val, selected_idx,feature_names, _ = feature_selection_method(X_train_val,y_train_val,feat_select_param,feature_names=feature_names)
 X_test = X_test[:,selected_idx]
-
+if preprocessing_param["PCA"]["do_PCA"] == True:
+    feature_names = [f"PC{i}" for i in range(1, preprocessing_param["PCA"]["nb_PC"] + 1)]
 # %% DISPLAY AND COMPUTE SHAP PLOTS
 
 # retrain the model on the whole dataset for SHAP
