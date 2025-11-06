@@ -32,7 +32,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 
 # %% SETUP PARAMETERS AND DATA
 # Load dataset
-selected_dataset = "BIO03_EXP09_D3_EB_H_D5L"
+selected_dataset = "BIO03_EXP09_D5_EB_HT"
 selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
 selected_optim_param = "B_ACC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
 # load the data
@@ -47,10 +47,10 @@ print(f"Starting fold processing at {time.time()}")
 # Set parameters
 seed = 0  # Reproducibility
 save_plot = False
-max_evals = 100 # number of evaluation round in hyperopt
+max_evals = 20 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_feat_max = 12
+nb_feat_max = 15
 nb_PC = nb_feat_max
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
@@ -58,8 +58,8 @@ nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
     "SMOTE": {"do_SMOTE" : True,
-              "smote_k_neighbors":6}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": True,
+              "smote_k_neighbors":4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
+    "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
@@ -86,7 +86,7 @@ inner_cv_param = {
 
 # feature selection
 feat_select_param = {
-    "method": "MRMR", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
+    "method": "REL", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
     "nb_feat": nb_feat_max,
     "verbose": False,
     "seed": seed
@@ -142,8 +142,10 @@ elif selected_dataset == "BIO03_EXP08_FE":
     label_name = ["Early Blasto", "Fully Exp Blasto"]
 elif selected_dataset == "BIO03_EXP08_H"or selected_dataset == "BIO03_EXP09_D5_EB_HT":
     label_name = ["Not hatched", "Hatched"]
-elif selected_dataset == "BIO03_EXP09_D5_HA" or selected_dataset == "BIO03_EXP09_D5_HAT" or selected_dataset == "BIO03_EXP09_D5_DAT" or selected_dataset == "BIO03_EXP09_D3_EB_H_D5L":
+elif selected_dataset == "BIO03_EXP09_D5_HA" or selected_dataset == "BIO03_EXP09_D5_HAT" or selected_dataset == "BIO03_EXP09_D5_DAT":
     label_name = ["Not EXPBL/HA", "EXPBL/HA"]
+elif selected_dataset == "BIO03_EXP09_D3_EB_H_D5L":
+    label_name = ["EXP Blastocyst", "Hatched"]
 elif selected_dataset == "ML_test_cla":
     label_name = ["Class0", "Class1"]
 

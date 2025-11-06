@@ -22,6 +22,7 @@ DATA_PATH = {
             "BIO03_EXP09_D5_EB_HT": os.path.join(DATA_DIR,"BIO03_EXP09_D5_EB_H_clean_data.xlsx"),
             "BIO03_EXP09_D3_EB_H_D5L": os.path.join(DATA_DIR, "BIO03_EXP09_D3_EB_H_D5_label_clean_data.xlsx"),
             "BIO03_EXP08_FE": os.path.join(DATA_DIR, "BIO03_EXP08_FE_clean_data.xlsx"),
+            "BIO03_EXP08_ORTHO": os.path.join(DATA_DIR, "BIO03_EXP08_IMPLANTABLE_ORTHO_BIOM_GS_clean_data.xlsx"),
             "BIO03_EXP08_H": os.path.join(DATA_DIR, "BIO03_EXP08_H_clean_data.xlsx"),
             "BIO03_EXP08_GS": os.path.join(DATA_DIR, "BIO03_EXP08_GS_clean_data.xlsx"),
             "ML_test_cla": os.path.join(DATA_DIR, "test_dataset_classification.xlsx"),
