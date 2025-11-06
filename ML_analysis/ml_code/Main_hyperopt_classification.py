@@ -70,7 +70,7 @@ preprocessing_param = {
 
 
 feat_select_param = {
-    "method": "MI", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
+    "method": "MRMR", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
     "nb_feat": nb_feat_max,
     "verbose": False,
     "seed": seed
@@ -322,12 +322,9 @@ best_params=space_eval(models[selected_model], best_params)["hyperopt_space"]
 print("Best Hyperparameters:", best_params)
 # this line is to remove/add if you remove threshold from hyperparam selection
 #best_params["threshold"] = 0.3
-# %% FEATURE SELECTION
-# select features
-X_train_val, selected_idx,feature_names, _ = feature_selection_method(X_train_val,y_train_val,feat_select_param,feature_names=feature_names)
-X_test = X_test[:,selected_idx]
+
 # %% MODEL TRAINING WITH CV
-y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param,task=task)
+y_train_val_true, y_train_val_pred, y_train_val_binary = perform_cv(X_train_val, y_train_val, selected_model, best_params, preprocessing_param, split_cv_param,task=task,feat_select_param=feat_select_param)
 
 
 # %% PLOT MODEL CV RESULT
@@ -363,6 +360,9 @@ plot_classification_results(X_train_val, y_train_val_true, y_train_val_binary,pr
 # Plot and save Final ROC Curve
 plot_final_roc_curve(y_train_val_true, y_train_val_pred, title=f" ROC Curve On Train+Validation Set Using {selected_model}",
                             save_path=f"results/roc_curve_{save_name}.png",save_plot=save_plot)
+# %% FEATURE SELECTION
+X_train_val, selected_idx,feature_names, _ = feature_selection_method(X_train_val,y_train_val,feat_select_param,feature_names=feature_names)
+X_test = X_test[:,selected_idx]
 
 # %% DISPLAY AND COMPUTE SHAP PLOTS
 
@@ -405,6 +405,8 @@ if selected_model != "Lightgbm":
 else:
     top_features,top_feature_indices = plot_lightgbm_feature_importance(model, feature_names,title="LightGBM Feature Importance",save_path="results/pseudo_shap_feat_importance.png",
                                      top_n=nb_feat_max,save_plot=save_plot,importance_type="gain")
+
+
 # %% COMPUTE FINAL TEST RESULTS
 if split_cv_param.get("split_type") is not None:
     compute_and_print_classification_metrics(y_test_true, y_test_pred,threshold,print_boostrap=True,seed=seed)

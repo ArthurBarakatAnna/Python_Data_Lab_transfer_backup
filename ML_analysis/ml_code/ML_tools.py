@@ -86,7 +86,7 @@ def hyperopt_train(params, X, y,splits,task,selected_model,preprocessing_param,s
     if task == "regression":
         score = compute_single_regression_metric(y_all, p_all, selected_optim_param)
     elif task == "classification":
-        score = compute_single_classification_metric(y_all, p_all, selected_optim_param)
+        score = compute_single_classification_metric(y_all, p_all, selected_optim_param,threshold=params.get("threshold", 0.5))
     else:
         raise NotImplementedError
 
