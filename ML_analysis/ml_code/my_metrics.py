@@ -339,7 +339,7 @@ def significance_permutation_test(model, X_test, y_test,true_score, seed, nb_of_
             #(metrics_dict,ci_dict) = compute_and_print_regression_metrics(y_true_shuffled, y_pred_shuffled,print_metrics=False)
             score_rand[rand] = compute_single_regression_metric(y_true_shuffled, y_pred_shuffled, selected_metric)
         else:  # Classification
-            (metrics_dict,ci_dict) = compute_and_print_classification_metrics(y_true_shuffled, y_pred_shuffled, threshold,print_metrics=False)
+            (metrics_dict,ci_dict) = compute_and_print_classification_metrics(y_true_shuffled, y_pred_shuffled, threshold,print_boostrap=False)
             score_rand[rand] = metrics_dict[selected_metric]
 
         if rand % 1000 == 0 and rand != 0:

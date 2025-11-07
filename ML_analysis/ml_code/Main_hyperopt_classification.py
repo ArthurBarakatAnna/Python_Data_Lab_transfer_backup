@@ -31,7 +31,7 @@ os.environ["OMP_NUM_THREADS"] = "24"  # Limits OpenMP (XGBoost, numpy, etc.)
 # Load dataset
 selected_dataset = "BIO03_EXP08_ORTHO"
 selected_model = "XGBoost" # choose from: LDA,QDA,GMM,NB,Ridge,Logistic,SVM, AdaBoost, XGBoost, KNN
-selected_optim_param = "MCC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
+selected_optim_param = "B_ACC" # choose from: ACC,AUC,B_ACC,SENS,PREC,F1, MCC
 # load the data
 filename = config.DATA_PATH[selected_dataset]
 X_original, y_original , feature_names = data_loader.load_data_from_excel(filename)
@@ -46,23 +46,23 @@ save_plot = False
 max_evals = 100 # number of evaluation round in hyperopt
 task = "classification" # define if you want a classification or regression
 mlflow_active = False  # Set to False to disable MLflow logging
-nb_feat_max = 10
+nb_feat_max = 15
 nb_PC = nb_feat_max
 # Ensure nb_PC doesn't exceed the number of features in X_original
 nb_PC = min(nb_PC, X_original.shape[1])
 nb_datapoints = X_original.shape[0]
 
 preprocessing_param = {
-    "SMOTE": {"do_SMOTE" : False,
-              "smote_k_neighbors":4}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
-    "PCA" : {"do_PCA": True,
+    "SMOTE": {"do_SMOTE" : True,
+              "smote_k_neighbors":5}, # warning, if we apply SMOTE, SHAP will not see the same data and can differ from original results
+    "PCA" : {"do_PCA": False,
              "nb_PC": nb_PC},
     "UMAP": {"do_UMAP": False,
             "nb_components": 3},
     "STAND": {"do_standardize": True},
     "OPLS": {
-        "do_OPLS": False, # Warning, needs standardization to work properly, as it is sensitive to noise
-        "n_components": 3,
+        "do_OPLS": True, # Warning, needs standardization to work properly, as it is sensitive to noise
+        "n_components": 2,
         "plot_OPLS": True},  # total T0 to remove, default 5 (cuts some feature variance by half already)
     "check_transform": True,
     "SEED" : seed
@@ -70,7 +70,7 @@ preprocessing_param = {
 
 
 feat_select_param = {
-    "method": "MI", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
+    "method": "MSURF", # can be MI (mutual info), REL (reliefF), SURF, MSURF (multisurf), MRMR
     "nb_feat": nb_feat_max,
     "verbose": False,
     "seed": seed
